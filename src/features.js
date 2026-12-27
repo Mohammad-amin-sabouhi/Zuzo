@@ -692,7 +692,6 @@
         <div><h2>Live</h2><p class="zz-live-sub">${t('گفتگوی صوتی زنده با هوش مصنوعی — صحبت کن و Live جواب می‌دهد', 'Live voice chat with AI — speak and Live answers')}</p></div>
         <div class="sp"></div>
         <button type="button" class="btn ghost zz-live-prov-btn" id="lv-model-btn">${IC.brain}<span id="lv-model-name">${esc(liveModelLabel())}</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button type="button" class="sb-icon zz-live-ic-btn" id="lv-prov-settings" title="${t('تنظیمات پرووایدر Live', 'Live provider settings')}">${IC.gear}</button>
       </div>
       <div class="zz-live-stage" id="lv-stage">
         <div class="zz-live-aura"><span class="zz-live-ring r1"></span><span class="zz-live-ring r2"></span>
@@ -710,21 +709,8 @@
           <input id="lv-text" dir="auto" placeholder="${t('یا اینجا تایپ کن...', 'Or type here...')}">
           <button type="submit" class="zz-live-send" title="${t('ارسال', 'Send')}">${IC.send}</button>
         </form>
-        ${!lp ? `<div class="zz-live-warn">${t('برای شروع، کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, register an API key or pick a local model.')} <button type="button" class="zz-link" id="lv-setup">${t('ثبت کلید API', 'Set API key')}</button> <button type="button" class="zz-link" id="lv-local">${t('مدل‌های لوکال', 'Local models')}</button></div>` : ''}
+        ${!lp ? `<div class="zz-live-warn">${t('برای شروع، در تنظیمات Live کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, set the Live API key or pick a local model in Settings.')} <button type="button" class="zz-link" id="lv-setup">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
         ${!pluginsOn().voice ? `<div class="zz-live-warn">${t('پلاگین صدا و Live خاموش است. از منوی پرامپت ← پلاگین‌ها روشنش کن.', 'The Voice & Live plugin is off. Turn it on in the prompt menu → Plugins.')}</div>` : ''}
-      </div>
-      <div class="zz-live-row zz-live-tools">
-        <div class="zz-live-comp-wrap">
-          <span class="zz-live-chips-l">${t('همراه', 'Companion')}:</span>
-          <div class="zz-live-chips" id="lv-companions">
-            <button type="button" class="zz-chip-btn ${!comp ? 'on' : ''}" data-lv-comp="zuzo">Zuzo</button>
-            ${S.bots.map(b => `<button type="button" class="zz-chip-btn ${(S.live && S.live.companion) === b.id ? 'on' : ''}" data-lv-comp="${esc(b.id)}"><span class="zz-chip-face">${face(b.color, 18)}</span><span>${esc(b.name)}</span></button>`).join('')}
-          </div>
-        </div>
-        <div class="zz-live-tools-r">
-          <button type="button" class="btn ghost zz-live-mini" id="lv-copy">${IC.copy}<span>${t('کپی گفتگو', 'Copy chat')}</span></button>
-          <button type="button" class="btn ghost zz-live-mini" id="lv-clear">${IC.trash}<span>${t('پاک کردن', 'Clear')}</span></button>
-        </div>
       </div>
       <div class="zz-live-trans" id="lv-trans">${liveConvHTML()}</div>`;
     bindLive();
@@ -772,39 +758,31 @@
     const m = $('#menu-generic'); closeMenus();
     m.className = 'menu zz-lm-menu';
     const lp = liveProvider();
-    const provs = (S.providers || []).filter(p => p && p.live);
     const providers = (LVL.detect && LVL.detect.providers) || [];
     const running = providers.filter(p => p.running);
     const localRows = running.flatMap(p => (p.models || []).map(md =>
       `<button type="button" class="zz-ct-item" data-lv-local="${esc(p.endpoint)}|${esc(p.kind)}|${esc(md.id)}|${esc(p.name)}">
         <span class="zz-ct-ii">${IC.bolt}</span>
         <span class="wrap" style="flex:1;min-width:0"><b style="display:block;font-weight:600;direction:ltr;text-align:start;font-size:12.5px">${esc(md.id)}</b>
-        <small style="color:var(--text-3);font-size:10.5px">${esc(p.name)}${md.vision ? ' · ' + t('بینایی', 'Vision') : ''}</small></span>
+        <small style="color:var(--text-2);font-size:10.5px">${esc(p.name)}${md.vision ? ' · ' + t('بینایی', 'Vision') : ''}</small></span>
         ${lp && lp.local && lp.model === md.id ? `<span class="zz-pm-chk">${IC.check}</span>` : ''}
       </button>`)).join('');
     m.innerHTML = `
       <div class="zz-ct-hd"><span class="zz-ct-ic">${IC.brain}</span><div class="zz-ct-t"><div class="zz-ct-title">${t('مدل Live', 'Live model')}</div><div class="zz-ct-sub">${esc(liveModelLabel())}</div></div></div>
       <div class="zz-ct-sep"></div>
-      <div class="zz-pm-hd">${t('پرووایدرهای Live', 'Live providers')}</div>
-      ${provs.length ? provs.map(p => `<button type="button" class="zz-ct-item" data-lv-p="${esc(p.id)}"><span class="zz-ct-ii">${IC.key}</span><span class="wrap" style="flex:1;min-width:0"><b style="display:block;font-weight:600">${esc(p.name)}</b><small style="color:var(--text-3);font-size:10.5px;direction:ltr">${esc(p.model || '')}</small></span>${lp && lp.id === p.id ? `<span class="zz-pm-chk">${IC.check}</span>` : ''}</button>`).join('')
-        : `<div class="zz-lm-empty">${t('هنوز پرووایدری در تنظیمات ثبت نشده', 'No provider is set up in Settings yet')}</div>`}
-      <div class="zz-ct-sep"></div>
       <div class="zz-pm-hd" style="display:flex;align-items:center;justify-content:space-between;gap:8px">${t('مدل‌های لوکال این کامپیوتر', 'Local models on this computer')}<button type="button" class="zz-pm-change" id="lv-lm-scan">${LVL.detecting ? t('در حال جستجو…', 'Looking…') : t('بازرسی دوباره', 'Scan again')}</button></div>
       ${LVL.detect == null ? `<div class="zz-lm-empty">${t('در حال جست‌وجوی مدل‌های لوکال…', 'Looking for local models…')}</div>` : (localRows || `<div class="zz-lm-empty">${t('مدل لوکالی پیدا نشد. Ollama یا LM Studio را روشن کن.', 'No local model found. Start Ollama or LM Studio.')}</div>`)}
       <div class="zz-ct-sep"></div>
-      <button type="button" class="zz-ct-item" data-lv-act="settings"><span class="zz-ct-ii">${IC.gear}</span><span>${t('API و پرووایدرها در تنظیمات', 'API and providers in Settings')}</span></button>`;
+      <button type="button" class="zz-ct-item" data-lv-act="settings"><span class="zz-ct-ii">${IC.gear}</span><span>${t('تنظیمات Live و کلید API', 'Live settings and API key')}</span></button>`;
     showMenu(m, anchor, { align: 'left' });
     const scan = $('#lv-lm-scan', m); if (scan) scan.onclick = async e => { e.stopPropagation(); await detectLiveLocal(false); openLiveModelMenu(anchor); };
-    $$('[data-lv-p]', m).forEach(b => b.onclick = () => {
-      S.settings.liveProviderId = b.dataset.lvP; save(); closeMenus(); renderLivePage(); toast(t('مدل Live انتخاب شد', 'Live model selected'));
-    });
     $$('[data-lv-local]', m).forEach(b => b.onclick = () => {
       const parts = String(b.dataset.lvLocal).split('|');
       const ep = parts[0], kind = parts[1], model = parts[2], pname = parts[3];
       closeMenus();
       window.zzUseLocalForLive(model, ep, kind, pname);
     });
-    const st = $('[data-lv-act="settings"]', m); if (st) st.onclick = () => { closeMenus(); go('settings'); renderSettings('chat'); };
+    const st = $('[data-lv-act="settings"]', m); if (st) st.onclick = () => { closeMenus(); go('settings'); renderSettings('live'); };
   }
   window.openLiveModelMenu = openLiveModelMenu;
   window.zzUseLocalForLive = function (model, endpoint, kind, providerName) {
@@ -1142,9 +1120,7 @@
   function bindLive() {
     const root = $('#live-root'); if (!root) return;
     const mbtn = $('#lv-model-btn', root); if (mbtn) mbtn.onclick = e => { e.stopPropagation(); openLiveModelMenu(e.currentTarget); };
-    const setup = $('#lv-setup', root); if (setup) setup.onclick = () => liveProviderModal(liveProvider(), () => { if (document.body.dataset.page === 'live') renderLivePage(); });
-    const loc = $('#lv-local', root); if (loc) loc.onclick = e => { e.stopPropagation(); openLiveModelMenu($('#lv-model-btn') || e.currentTarget); };
-    const provSet = $('#lv-prov-settings', root); if (provSet) provSet.onclick = () => liveProviderModal(liveProvider(), () => { if (document.body.dataset.page === 'live') renderLivePage(); });
+    const setup = $('#lv-setup', root); if (setup) setup.onclick = () => { go('settings'); renderSettings('live'); };
     const call = $('#lv-call', root); if (call) call.onclick = () => { if (LV.active) stopLive(); else startLive(); };
     const endB = $('#lv-end', root); if (endB) endB.onclick = () => stopLive();
     const mute = $('#lv-mute', root);
@@ -1154,25 +1130,6 @@
       if (LV.muted) { lvIgnore = true; stopListening(); LV.state = 'idle'; }
       else if (!LV.noMic && LV.state === 'idle' && (lvStream || (isLocalLp(liveProvider()) && browserSTT()))) { lvListen(); }
       updateLiveUI();
-    };
-    const langSel = $('#lv-lang', root);
-    if (langSel) langSel.onchange = () => { S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}); S.live.lang = langSel.value; save(); toast(t('زبان Live ذخیره شد', 'Live language saved')); };
-    const voiceSel = $('#lv-voice', root);
-    if (voiceSel) voiceSel.onchange = () => { S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}); S.live.voice = voiceSel.value; save(); toast(t('صدای Live ذخیره شد', 'Live voice saved')); };
-    const copyB = $('#lv-copy', root);
-    if (copyB) copyB.onclick = async () => {
-      const conv = (S.live && S.live.conv) || [];
-      if (!conv.length) { toast(t('گفتگویی برای کپی نیست', 'No conversation to copy')); return; }
-      const comp = liveCompanion(); const name = comp ? comp.name : 'Zuzo';
-      const txt = conv.map(l => `${l.role === 'user' ? (S.userName || 'You') : (l.role === 'system' ? 'System' : name)}: ${l.text}`).join('\n');
-      try { await navigator.clipboard.writeText(txt); toast(t('گفتگو کپی شد', 'Conversation copied')); } catch (e) { toast(t('کپی ممکن نشد', 'Could not copy')); }
-    };
-    const clearB = $('#lv-clear', root);
-    if (clearB) clearB.onclick = () => {
-      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {});
-      S.live.conv = []; save();
-      const tr = $('#lv-trans'); if (tr) tr.innerHTML = liveConvHTML();
-      toast(t('گفتگوی Live پاک شد', 'Live conversation cleared'));
     };
     const form = $('#lv-text-form', root), inp = $('#lv-text', root);
     if (form) form.onsubmit = async e => {
@@ -1185,11 +1142,6 @@
       pushLiveLine('user', text);
       await lvAnswer(text, seq);
     };
-    $$('[data-lv-comp]', root).forEach(b => b.onclick = () => {
-      if (LV.active) { toast(t('اول گفتگوی زنده را تمام کن', 'End the live chat first')); return; }
-      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {});
-      S.live.companion = b.dataset.lvComp; save(); renderLivePage();
-    });
   }
 
   /* ============================================================

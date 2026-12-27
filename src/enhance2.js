@@ -238,6 +238,7 @@
     { group: 'چت و هوش مصنوعی' },
     { k: 'chat', label: 'چت و مدل‌ها', icon: 'chat' },
     { k: 'live', label: 'Live و صدا', icon: 'mic' },
+    { k: 'mouse', label: 'Mouse و کنترل دسکتاپ', icon: 'mouse' },
     { k: 'agent', label: 'ایجنت', icon: 'bot' },
     { k: 'tools', label: 'ابزارها و ترمینال', icon: 'tools' },
     { k: 'workspace', label: 'ورک‌اسپیس', icon: 'folder' },
@@ -260,9 +261,9 @@
   ];
   const NAV_ICON = {
     gear: IC.gear, chat: IC.bot || IC.botIcon, bot: IC.bot, tools: IC.tools, folder: IC.folder, brain: IC.brain, star: IC.star,
-    lib: IC.lib, lock: IC.lock || IC.priv, bell: IC.bell || IC.clock, globe: IC.globe, clock: IC.clock, plug: IC.plug, bolt: IC.bolt, info: IC.info || IC.priv, file: IC.file, search: IC.search, sun: IC.sun, mic: IC.mic, user: IC.users, hardware: IC.bolt,
+    lib: IC.lib, lock: IC.lock || IC.priv, bell: IC.bell || IC.clock, globe: IC.globe, clock: IC.clock, plug: IC.plug, bolt: IC.bolt, info: IC.info || IC.priv, file: IC.file, search: IC.search, sun: IC.sun, mic: IC.mic, user: IC.users, hardware: IC.bolt, mouse: IC.mouse,
   };
-  const MID = { gear: IC.gear, chat: IC.bot || IC.botIcon, bot: IC.bot, tools: IC.tools, folder: IC.folder, brain: IC.brain, star: IC.star, lib: IC.lib, lock: IC.lock || IC.priv, bell: IC.bell || IC.clock, globe: IC.globe, clock: IC.clock, plug: IC.plug, bolt: IC.bolt, info: IC.info || IC.priv, file: IC.file, search: IC.search, sun: IC.sun, mic: IC.mic, user: IC.users, hardware: IC.bolt };
+  const MID = { gear: IC.gear, chat: IC.bot || IC.botIcon, bot: IC.bot, tools: IC.tools, folder: IC.folder, brain: IC.brain, star: IC.star, lib: IC.lib, lock: IC.lock || IC.priv, bell: IC.bell || IC.clock, globe: IC.globe, clock: IC.clock, plug: IC.plug, bolt: IC.bolt, info: IC.info || IC.priv, file: IC.file, search: IC.search, sun: IC.sun, mic: IC.mic, user: IC.users, hardware: IC.bolt, mouse: IC.mouse };
 
   function row(inner) { return `<div class="zz-row">${inner}</div>`; }
   function toggleRow(k, n, d) { return `<div class="zz-row" data-toggle="${k}" style="cursor:pointer"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><button class="tgl ${S.settings[k] ? 'on' : ''}" aria-label="کلید"></button></div>`; }
@@ -315,6 +316,30 @@
           <div id="zz-live-local-box"><div class="zz-hint">در حال جست‌وجوی مدل‌های لوکال…</div></div>
           <div class="zz-row" style="border-top:none"><div class="inf"><div class="d">اگر مدلی نصب نیست، از بخش «سخت‌افزار و مدل لوکال» نصبش کن.</div></div><button type="button" class="btn ghost" id="zz-live-local-scan">${IC.refresh}<span>بازرسی دوباره</span></button></div>
         `);
+    }
+    if (k === 'mouse') {
+      const m = S.mouse || {};
+      const ep = m.endpoint || 'http://127.0.0.1:11434';
+      const kind = m.kind === 'openai-compat' ? 'openai-compat' : 'ollama';
+      return card('مدل Mouse', 'مدل‌های نصب‌شده روی این کامپیوتر؛ یکی را انتخاب کن یا مدل جدید نصب کن', `
+          <div id="zz-mouse-models"><div class="zz-hint">در حال جست‌وجوی مدل‌های محلی…</div></div>
+          <div class="zz-row" style="border-top:none"><div class="inf"><div class="d">اگر مدلی نصب نیست، از بخش Ollama نصبش کن یا سرور سفارشی را تنظیم کن.</div></div><button type="button" class="btn ghost" id="zz-mouse-scan">${IC.refresh}<span>بازرسی دوباره</span></button></div>
+        `)
+        + card('سرور سفارشی و کلید API', 'برای سرورهای سازگار با OpenAI یا Ollama روی آدرس دیگر؛ کلید API به‌صورت امن ذخیره می‌شود', `
+          <div class="zz-row" style="border-top:none"><div class="inf"><div class="n">Endpoint و نوع سرور</div><div class="d">مثلاً Ollama روی http://127.0.0.1:11434 یا یک سرویس سازگار با OpenAI</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn ghost" data-zz-mouse-preset="ollama">Ollama</button>
+              <button type="button" class="btn ghost" data-zz-mouse-preset="openai">OpenAI</button>
+              <button type="button" class="btn ghost" data-zz-mouse-preset="openrouter">OpenRouter</button>
+            </div>
+          </div>
+          <div class="zz-row"><div class="inf"><div class="n">آدرس سرور</div></div><input class="inp mono-inp" id="zz-mouse-ep" dir="ltr" value="${esc(ep)}" placeholder="http://127.0.0.1:11434" style="min-width:220px;flex:1"></div>
+          <div class="zz-row"><div class="inf"><div class="n">نوع سرور</div></div><select class="sel" id="zz-mouse-kind"><option value="ollama" ${kind === 'ollama' ? 'selected' : ''}>Ollama</option><option value="openai-compat" ${kind === 'openai-compat' ? 'selected' : ''}>OpenAI-compatible</option></select></div>
+          <div class="zz-row"><div class="inf"><div class="n">کلید API</div><div class="d">برای سرورهای سازگار با OpenAI؛ اختیاری</div></div><div class="cred-box" style="flex:1;min-width:220px"><input class="inp mono-inp" id="zz-mouse-key" dir="ltr" type="password" value="${esc(m.apiKey || '')}" placeholder="sk-..." autocomplete="off"><button type="button" class="eye" id="zz-mouse-eye">${IC.eye}</button></div></div>
+          <div class="zz-row" style="border-top:none"><div class="inf"></div><button type="button" class="btn primary" id="zz-mouse-save">ذخیره و بازرسی</button></div>
+        `)
+        + card('Ollama', 'نصب یا راه‌اندازی Ollama برای اجرای مدل‌های محلی', `<div id="zz-mouse-ollama-box"><div class="zz-hint">در حال بررسی Ollama…</div></div>`)
+        + card('مدل‌های پیشنهادی برای Mouse', 'این مدل‌ها تصویر صفحه را می‌بینند و برای کنترل دسکتاپ مناسب‌اند', `<div id="zz-mouse-rec"><div class="zz-hint">در حال بارگذاری…</div></div>`);
     }
     if (k === 'hardware') {
       return card('سخت‌افزار سیستم', 'بررسی خودکار CPU، رم و کارت گرافیک برای پیشنهاد بهترین مدل لوکال', `
@@ -950,6 +975,10 @@
           save(); renderSettings('mcp'); toast(L('سرور MCP حذف شد', 'MCP server deleted'));
         });
       });
+    }
+
+    if (focusSection === 'mouse') {
+      if (window.zzBindMouseSettings) window.zzBindMouseSettings(body);
     }
 
     if (focusSection === 'hardware') {

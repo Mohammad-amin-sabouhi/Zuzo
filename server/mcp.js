@@ -189,7 +189,7 @@ class McpClient {
       const init = await this.request('initialize', {
         protocolVersion: '2025-03-26',
         capabilities: {},
-        clientInfo: { name: 'Zuzo', version: '1.3.4' },
+        clientInfo: { name: 'Zuzo', version: '1.3.5' },
       });
       this.protocolVersion = (init && init.protocolVersion) || '2025-03-26';
       await this.request('notifications/initialized', {}, { notification: true });

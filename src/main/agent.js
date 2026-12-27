@@ -33,6 +33,7 @@ function buildSystemPrompt({ mode, workspace, agentSettings = {}, memories = {},
   if (agentSettings.fileToolsEnabled === false) parts.push('ابزارهای فایل و دستور در تنظیمات خاموش هستند؛ فقط پاسخ متنی بده.');
   if (agentSettings.terminalEnabled === false) parts.push('دسترسی ترمینال (run_command) خاموش است؛ دستور شل اجرا نکن.');
   else parts.push('دسترسی ترمینال فعال است: هر وقت کاربر اجرای دستور، تست، نصب یا بررسی سیستم خواست از run_command استفاده کن.');
+  parts.push('قانون ابزارها: هر وقت کاربر از تو خواست دستوری اجرا کنی، ترمینال باز کنی، تست بگیری، فایلی بسازی یا تغییر بدهی، یا سیستمی را بررسی کنی، حتماً ابزار مربوطه (مثل run_command) را صدا بزن و خروجی واقعی را گزارش کن. هرگز بدون اجرای ابزار ادعا نکن کاری انجام شده است. اگر کاربر گفت «ترمینال» یا «دستور»، از run_command استفاده کن.');
   if (agentSettings.language && agentSettings.language !== 'auto') parts.push('زبان پاسخ پیش‌فرض: ' + (agentSettings.language === 'fa' ? 'فارسی' : 'English') + '.');
   if (agentSettings.persona) parts.push('لحن و شخصیت دلخواه کاربر: ' + agentSettings.persona);
   if (agentSettings.systemPrompt) parts.push('دستور اضافه کاربر:\n' + agentSettings.systemPrompt);
@@ -80,10 +81,10 @@ async function runAgent(opts) {
   let totalUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   const lastUser = [...(messages || [])].reverse().find(m => m && m.role === 'user');
   const lastText = lastUser ? (typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content || '')) : '';
-  const needsTools = /(فایل|پوشه|کد|برنامه|پروژه|دستور|ترمینال|شل|اجرا|بساز|درست|تغییر|ویرایش|حذف|اضافه|نصب|باز کن|بخوان|بنویس|جستجو|جست‌وجو|وب|سایت|لینک|دانلود|ذخیره|ابزار|file|folder|code|command|terminal|shell|run|build|create|edit|write|read|search|web|http|url|install|project|fix|bug|mcp|box|tool)/i.test(lastText);
+  const GREETING_RE = /^(سلام|درود|سلام علیکم|صبح بخیر|شب بخیر|وقت بخیر|چطوری|خوبی|حالت چطوره|ممنون|مرسی|تشکر|خداحافظ|بای|آره|نه|باشه|hi|hello|hey|yo|good morning|good evening|good night|how are you|thanks|thank you|bye|ok|okay|yes|no)[\s!.,،؟?…]*$/i;
   const fastChatCfg = agentSettings.fastChat !== undefined ? agentSettings.fastChat : config.fastChat;
-  const fastChat = fastChatCfg !== false && lastText.length < 140 && !needsTools;
-  let toolsAllowed = schemas.length > 0 && (!fastChat || mcpSchemas.length > 0);
+  const fastChat = fastChatCfg !== false && GREETING_RE.test(String(lastText || '').trim());
+  let toolsAllowed = schemas.length > 0 && !fastChat;
   let tools = toolsAllowed ? schemas : undefined;
 
   const callModel = async () => {

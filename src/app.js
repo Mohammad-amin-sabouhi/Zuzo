@@ -58,6 +58,7 @@ const IC = {
   shield:'<svg class="ic" viewBox="0 0 24 24"><path d="M12 2 20 5v6c0 5-3.5 9.5-8 11-4.5-1.5-8-6-8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>',
   info:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   chat:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg>',
+  mouse:'<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></svg>',
 };
 
 /* ---------- modes ---------- */
@@ -288,6 +289,7 @@ function miHTML(icon, label, opts={}){
 /* ---------- navigation ---------- */
 const PAGES = ['home','chat','botchat','live','mouse','library','projects','project','history','settings','bots'];
 function go(page){
+  closeMenus();
   PAGES.forEach(p=>{ const el = $('#page-'+p); if(el) el.classList.toggle('active', p===page); });
   document.body.dataset.page = page;
   const tb = $('#chat-title-btn');

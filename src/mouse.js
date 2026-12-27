@@ -114,6 +114,29 @@
       'در حال ادامه…': 'Continuing…',
       'متوقف شد': 'Stopped',
       'موتور Mouse برای اجرای کارها باید روشن باشد. یک کار بنویس تا شروع کند.': 'The Mouse engine starts when you send a task.',
+      'مدل Mouse': 'Mouse model',
+      'یکی از مدل‌های نصب‌شده را انتخاب کن': 'Pick one of the installed models',
+      'هیچ سرور مدل محلی روشن نیست. در تنظیمات Mouse مدل نصب یا سرور را روشن کن.': 'No local model server is running. Install a model or start a server in Mouse settings.',
+      'تنظیمات Mouse': 'Mouse settings',
+      'مدل‌های نصب‌شده روی این کامپیوتر؛ یکی را انتخاب کن یا مدل جدید نصب کن': 'Installed models on this computer; pick one or install a new model',
+      'سرور سفارشی و کلید API': 'Custom server and API key',
+      'برای سرورهای سازگار با OpenAI یا Ollama روی آدرس دیگر؛ کلید API به‌صورت امن ذخیره می‌شود': 'For OpenAI-compatible or Ollama servers on another address; the API key is stored securely',
+      'Endpoint و نوع سرور': 'Endpoint and server type',
+      'مثلاً Ollama روی http://127.0.0.1:11434 یا یک سرویس سازگار با OpenAI': 'For example Ollama at http://127.0.0.1:11434 or an OpenAI-compatible service',
+      'آدرس سرور': 'Server address',
+      'نوع سرور': 'Server type',
+      'کلید API': 'API key',
+      'برای سرورهای سازگار با OpenAI؛ اختیاری': 'For OpenAI-compatible servers; optional',
+      'ذخیره و بازرسی': 'Save & scan',
+      'نصب یا راه‌اندازی Ollama برای اجرای مدل‌های محلی': 'Install or start Ollama to run local models',
+      'در حال بررسی Ollama…': 'Checking Ollama…',
+      'مدل‌های پیشنهادی برای Mouse': 'Suggested models for Mouse',
+      'این مدل‌ها تصویر صفحه را می‌بینند و برای کنترل دسکتاپ مناسب‌اند': 'These models can see the screen and are good for desktop control',
+      'در حال بارگذاری…': 'Loading…',
+      'Ollama آماده است و سرور آن روشن است': 'Ollama is ready and its server is running',
+      'برای نصب مدل پیشنهادی، اول Ollama را روشن کن.': 'Start Ollama first to install a suggested model.',
+      'تلاش دوباره': 'Try again',
+      'اگر مدلی نصب نیست، از بخش Ollama نصبش کن یا سرور سفارشی را تنظیم کن.': 'If no model is installed, install one in the Ollama section or set up a custom server.',
     });
   }
 
@@ -256,7 +279,7 @@
             <div class="zz-mch-badges"><span class="zz-mch-engine" id="zm-engine"></span></div>
           </div>
           <button type="button" class="sb-icon zz-mch-clear" id="zm-clear" title="${T('پاک کردن گفتگو', 'Clear chat')}"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
-          <button type="button" class="sb-icon zz-mch-key" id="zm-key-btn" title="${T('کلید API', 'API key')}"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg></button>
+          <button type="button" class="sb-icon zz-mch-key" id="zm-set-btn" title="${T('تنظیمات Mouse', 'Mouse settings')}">${IC.gear}</button>
           <button type="button" class="btn ghost zz-mch-model" id="zm-model-btn" title="${T('انتخاب مدل', 'Choose model')}"></button>
         </div>
         <div class="zz-mch-engine-warn" id="zm-engine-warn" style="display:none"></div>
@@ -286,18 +309,13 @@
       const pauseB = $('zm-pause-btn'); if (pauseB) pauseB.onclick = onPause;
       const clearB = $('zm-clear'); if (clearB) clearB.onclick = onClearChat;
       const mb = $('zm-model-btn'); if (mb) mb.onclick = e => { e.stopPropagation(); toggleMenu(); };
-      const kb = $('zm-key-btn'); if (kb) kb.onclick = e => {
-        e.stopPropagation();
-        if (!MD.menuOpen) openMenu();
-        const k = $('zm-custom-key');
-        if (k) { try { k.scrollIntoView({ block: 'center' }); } catch (err) {} k.focus(); }
-      };
+      const sb = $('zm-set-btn'); if (sb) sb.onclick = e => { e.stopPropagation(); closeMenu(); if (typeof go === 'function') go('settings'); if (typeof renderSettings === 'function') renderSettings('mouse'); };
       const mc = $('zm-model-chip'); if (mc) mc.onclick = e => { e.stopPropagation(); toggleMenu(); };
       document.addEventListener('click', e => {
         if (!MD.menuOpen) return;
         const pop = $('zm-models');
         if (pop && pop.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('#zm-model-btn,#zm-model-chip,#zm-key-btn')) return;
+        if (e.target.closest && e.target.closest('#zm-model-btn,#zm-model-chip,#zm-set-btn')) return;
         closeMenu();
       });
       renderChar();
@@ -477,46 +495,21 @@
     const d = MD.detect;
     const sel = currentSel();
     const providers = (d && d.providers) || [];
-    const apps = (d && d.apps) || {};
     const running = providers.filter(p => p.running);
-    const ollamaApp = apps.ollama || { installed: false };
     let html = `
       <div class="zm-pop-hd">
-        <div><div class="t">${T('مدل محلی', 'Local model')}</div>
-        <div class="d">${T('مدل‌های نصب‌شده روی این کامپیوتر پیدا می‌شوند؛ یکی را انتخاب کن یا مدل جدید نصب کن', 'Installed models on this computer are found here; pick one or install a new model')}</div></div>
+        <div><div class="t">${T('مدل Mouse', 'Mouse model')}</div>
+        <div class="d">${T('یکی از مدل‌های نصب‌شده را انتخاب کن', 'Pick one of the installed models')}</div></div>
         <button type="button" class="btn ghost" id="zm-redetect" ${MD.detecting ? 'disabled' : ''}>${T('بازرسی دوباره', 'Scan again')}</button>
       </div>`;
     if (!d) html += `<div class="zz-hint" id="zm-scanning">${T('در حال جست‌وجوی مدل‌های محلی…', 'Looking for local models…')}</div>`;
-    if (d && !running.length) {
-      html += `<div class="zm-prov-note">${T('هیچ سرور مدل محلی روشن نیست', 'No local model server is running')}</div>`;
-      const ins = MD.install;
-      if (ins && ins.phase !== 'done' && ins.phase !== 'error') {
-        const pct = Number(ins.percent) || 0;
-        const label = ins.phase === 'download' ? T('در حال دانلود Ollama…', 'Downloading Ollama…') + (pct ? ' ' + pct + '%' : '') : ins.phase === 'install' ? T('در حال نصب Ollama…', 'Installing Ollama…') : T('در حال راه‌اندازی Ollama…', 'Starting Ollama…');
-        html += `<div class="zm-ollama-box" id="zm-ollama-box">
-          <div class="zm-ollama-info"><b>Ollama</b><span>${label}</span></div>
-          ${ins.phase === 'download' ? `<div class="zm-prog wide"><i style="width:${pct}%"></i></div>` : ''}
-        </div>`;
-      } else if (ollamaApp.installed) {
-        html += `<div class="zm-ollama-box" id="zm-ollama-box">
-          <div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama نصب است ولی سرور آن روشن نیست', 'Ollama is installed but its server is not running')}</span></div>
-          <button type="button" class="btn" id="zm-ollama-btn">${T('راه‌اندازی Ollama', 'Start Ollama')}</button>
-        </div>`;
-      } else {
-        html += `<div class="zm-ollama-box" id="zm-ollama-box">
-          <div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama نصب نیست. با یک کلیک نصبش کن', 'Ollama is not installed. Install it with one click')}</span></div>
-          <button type="button" class="btn primary" id="zm-ollama-btn">${T('نصب سریع Ollama', 'Quick-install Ollama')}</button>
-        </div>`;
-      }
-    }
-    for (const p of providers) {
-      if (!p.running && p.id !== 'custom') continue;
-      const isOll = p.kind === 'ollama';
+    else if (!running.length) html += `<div class="zm-prov-note">${T('هیچ سرور مدل محلی روشن نیست. در تنظیمات Mouse مدل نصب یا سرور را روشن کن.', 'No local model server is running. Install a model or start a server in Mouse settings.')}</div>`;
+    for (const p of running) {
       const models = p.models || [];
       html += `<div class="zm-prov" data-zm-prov="${esc2(p.endpoint + '|' + p.kind)}">
         <div class="zm-prov-hd">
           <b>${esc2(p.name === 'Custom' ? p.endpoint : p.name)}</b>
-          ${p.running ? `<span class="zm-tag ok">${T('در حال اجرا', 'Running')}${p.version ? ' · ' + esc2(p.version) : ''}</span>` : `<span class="zm-tag off">${T('سرور خاموش', 'Server off')}</span>`}
+          <span class="zm-tag ok">${T('در حال اجرا', 'Running')}${p.version ? ' · ' + esc2(p.version) : ''}</span>
         </div>`;
       if (!models.length) {
         html += `<div class="zz-hint">${T('هیچ مدلی نصب نیست', 'No model is installed')}</div>`;
@@ -530,86 +523,13 @@
           </button>`;
         }).join('') + `</div>`;
       }
-      if (isOll && p.running) {
-        const have = new Set(models.map(m => m.id));
-        html += `<div class="zm-rec">
-          <div class="zm-rec-hd"><b>${T('مدل‌های پیشنهادی برای Mouse', 'Suggested models for Mouse')}</b><span>${T('این مدل‌ها تصویر صفحه را می‌بینند و برای کنترل دسکتاپ مناسب‌اند', 'These models can see the screen and are good for desktop control')}</span></div>
-          ${RECOMMENDED.map(r => {
-            const installed = have.has(r.id);
-            const pull = MD.pulls[r.id];
-            const pulling = !!(pull && !pull.done);
-            return `<div class="zm-rec-row" data-zm-rec="${esc2(r.id)}">
-              <div class="zm-rec-inf"><b>${esc2(r.id)}</b><span class="zm-size">${esc2(r.size)}</span><div class="zz-hint">${T(r.fa, r.en)}</div></div>
-              <div class="zm-rec-act">
-                ${installed && !pulling
-                  ? `<span class="zm-tag ok">${T('نصب‌شده', 'Installed')}</span>`
-                  : `<button type="button" class="btn ghost zm-pull-btn" data-zm-pull-btn="${esc2(r.id)}" data-zm-pull-ep="${esc2(p.endpoint)}" ${pulling ? 'disabled' : ''}>${pulling ? T('در حال نصب مدل…', 'Installing model…') : T('نصب', 'Install')}</button>`}
-                ${pulling ? `<button type="button" class="btn ghost zm-pull-cancel" data-zm-pull-cancel="${esc2(r.id)}">${T('لغو', 'Cancel')}</button>` : ''}
-                <div class="zm-pull" data-zm-pull="${esc2(r.id)}">${pull ? pullHTML(pull) : ''}</div>
-              </div>
-            </div>`;
-          }).join('')}
-        </div>`;
-      } else if (!isOll && p.running) {
-        html += `<div class="zz-hint zm-other-hint">${T('مدل‌های LM Studio، Jan و بقیه را از خود آن برنامه نصب کن؛ Mouse از آن‌ها استفاده می‌کند', 'Install models for LM Studio, Jan and others inside those apps; Mouse can use them')}</div>`;
-      }
       html += `</div>`;
     }
-    html += `<div class="zm-custom">
-      <div class="zm-custom-hd"><b>${T('Endpoint سفارشی و کلید API', 'Custom endpoint and API key')}</b><span>${T('برای سرورهای سازگار با OpenAI یا Ollama روی آدرس دیگر؛ کلید API به‌صورت امن ذخیره می‌شود', 'For OpenAI-compatible or Ollama servers on another address; the API key is stored securely')}</span></div>
-      <div class="zm-custom-presets">
-        <button type="button" class="btn ghost" data-zm-preset="openai">OpenAI</button>
-        <button type="button" class="btn ghost" data-zm-preset="openrouter">OpenRouter</button>
-      </div>
-      <div class="zm-custom-row">
-        <input class="inp mono-inp" id="zm-custom-ep" dir="ltr" value="${esc2(sel.endpoint || '')}" placeholder="http://127.0.0.1:11434">
-        <select class="sel" id="zm-custom-kind"><option value="ollama" ${sel.kind === 'ollama' ? 'selected' : ''}>Ollama</option><option value="openai-compat" ${sel.kind === 'openai-compat' ? 'selected' : ''}>OpenAI-compatible</option></select>
-      </div>
-      <div class="zm-custom-row zm-custom-keyrow">
-        <input class="inp mono-inp" id="zm-custom-key" dir="ltr" type="password" value="${esc2(sel.apiKey || '')}" placeholder="${T('کلید API (اختیاری)', 'API key (optional)')}" autocomplete="off">
-        <button type="button" class="btn ghost" id="zm-custom-eye">${T('نمایش', 'Show')}</button>
-        <button type="button" class="btn primary" id="zm-custom-save">${T('ذخیره و بازرسی', 'Save & scan')}</button>
-      </div>
-    </div>`;
+    html += `<div class="zm-pop-foot"><button type="button" class="btn ghost" id="zm-open-settings">${IC.gear}<span>${T('تنظیمات Mouse', 'Mouse settings')}</span></button></div>`;
     box.innerHTML = html;
 
     const rd = $('zm-redetect'); if (rd) rd.onclick = () => detectModels(true);
-    const ob = $('zm-ollama-btn'); if (ob) ob.onclick = onInstallOllama;
-    const cs = $('zm-custom-save');
-    if (cs) cs.onclick = async () => {
-      const ep = String(($('zm-custom-ep') || {}).value || '').trim().replace(/\/+$/, '');
-      const kind = ($('zm-custom-kind') || {}).value === 'openai-compat' ? 'openai-compat' : 'ollama';
-      const key = String(($('zm-custom-key') || {}).value || '').trim();
-      if (!/^https?:\/\/[^\s]+$/i.test(ep)) { if (typeof toast === 'function') toast(T('آدرس سرور درست نیست', 'The server address is not valid')); return; }
-      const changed = ep !== sel.endpoint || kind !== sel.kind;
-      saveMouse({ endpoint: ep, kind, providerName: 'Custom', model: changed ? '' : sel.model, apiKey: kind === 'openai-compat' ? key : '' });
-      await detectModels(true);
-      renderModels();
-      if (typeof toast === 'function') toast(T('Endpoint ذخیره شد', 'Endpoint saved'));
-    };
-    const eye = $('zm-custom-eye');
-    if (eye) eye.onclick = () => {
-      const k = $('zm-custom-key'); if (!k) return;
-      const show = k.type === 'password';
-      k.type = show ? 'text' : 'password';
-      eye.textContent = show ? T('پنهان', 'Hide') : T('نمایش', 'Show');
-    };
-    box.querySelectorAll('[data-zm-preset]').forEach(el => {
-      el.onclick = () => {
-        const ep = $('zm-custom-ep'), kind = $('zm-custom-kind');
-        if (ep) ep.value = el.dataset.zmPreset === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1';
-        if (kind) kind.value = 'openai-compat';
-        const k = $('zm-custom-key'); if (k) k.focus();
-      };
-    });
-    box.querySelectorAll('[data-zm-pull-cancel]').forEach(el => {
-      el.onclick = async () => {
-        try { if (Z && Z.localModelsCancelPull) await Z.localModelsCancelPull(); } catch (e) {}
-        const model = el.dataset.zmPullCancel;
-        if (model && MD.pulls[model]) { MD.pulls[model].done = true; MD.pulls[model].cancelled = true; }
-        renderModels();
-      };
-    });
+    const os = $('zm-open-settings'); if (os) os.onclick = () => { closeMenu(); if (typeof go === 'function') go('settings'); if (typeof renderSettings === 'function') renderSettings('mouse'); };
     box.querySelectorAll('[data-zm-model]').forEach(el => {
       el.onclick = () => {
         const st = MD.status;
@@ -624,9 +544,6 @@
         if (typeof toast === 'function') toast((el.dataset.zmModel) + ' ' + T('انتخاب شد', 'selected'));
         closeMenu();
       };
-    });
-    box.querySelectorAll('[data-zm-pull-btn]').forEach(el => {
-      el.onclick = () => onPullModel(el.dataset.zmPullBtn, el.dataset.zmPullEp);
     });
   }
 
@@ -650,28 +567,139 @@
     return s;
   }
 
-  function renderInstallBox() {
-    const box = $('zm-ollama-box'); if (!box) return;
+  function renderMouseOllamaBox() {
+    const box = $('zz-mouse-ollama-box'); if (!box) return;
+    const d = MD.detect;
+    const apps = (d && d.apps) || {};
+    const ollamaApp = apps.ollama || { installed: false };
+    const running = ((d && d.providers) || []).some(p => p.running && p.kind === 'ollama');
     const ins = MD.install;
-    if (!ins) return;
-    const btn = $('zm-ollama-btn');
     let html = '';
-    if (ins.phase === 'download') {
+    if (ins && ins.phase !== 'done' && ins.phase !== 'error') {
       const pct = Number(ins.percent) || 0;
-      html = `<div class="zm-ollama-info"><b>Ollama</b><span>${T('در حال دانلود Ollama…', 'Downloading Ollama…')}${pct ? ' ' + pct + '%' : ''}</span></div>
-        <div class="zm-prog wide"><i style="width:${pct}%"></i></div>`;
-      if (btn) btn.disabled = true;
-    } else if (ins.phase === 'install') {
-      html = `<div class="zm-ollama-info"><b>Ollama</b><span>${T('در حال نصب Ollama…', 'Installing Ollama…')}</span></div>`;
-    } else if (ins.phase === 'starting') {
-      html = `<div class="zm-ollama-info"><b>Ollama</b><span>${T('در حال راه‌اندازی Ollama…', 'Starting Ollama…')}</span></div>`;
-    } else if (ins.phase === 'done') {
-      html = `<div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama آماده شد', 'Ollama is ready')}</span></div>`;
-    } else if (ins.phase === 'error') {
-      html = `<div class="zm-ollama-info"><b>Ollama</b><span>${T('نصب Ollama ناموفق بود', 'Ollama install failed')}${ins.detail ? ' — ' + esc2(ins.detail) : ''}</span></div>`;
+      const label = ins.phase === 'download' ? T('در حال دانلود Ollama…', 'Downloading Ollama…') + (pct ? ' ' + pct + '%' : '') : ins.phase === 'install' ? T('در حال نصب Ollama…', 'Installing Ollama…') : T('در حال راه‌اندازی Ollama…', 'Starting Ollama…');
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${label}</span></div>${ins.phase === 'download' ? `<div class="zm-prog wide"><i style="width:${pct}%"></i></div>` : ''}</div>`;
+    } else if (ins && ins.phase === 'error') {
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${T('نصب Ollama ناموفق بود', 'Ollama install failed')}${ins.detail ? ' — ' + esc2(ins.detail) : ''}</span></div><button type="button" class="btn primary" id="zz-mouse-ollama-btn">${T('تلاش دوباره', 'Try again')}</button></div>`;
+    } else if (ins && ins.phase === 'done') {
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama آماده شد', 'Ollama is ready')}</span></div></div>`;
+    } else if (!d) {
+      html = `<div class="zz-hint">${T('در حال بررسی Ollama…', 'Checking Ollama…')}</div>`;
+    } else if (running) {
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama آماده است و سرور آن روشن است', 'Ollama is ready and its server is running')}</span></div><span class="zm-tag ok">${T('در حال اجرا', 'Running')}</span></div>`;
+    } else if (ollamaApp.installed) {
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama نصب است ولی سرور آن روشن نیست', 'Ollama is installed but its server is not running')}</span></div><button type="button" class="btn" id="zz-mouse-ollama-btn">${T('راه‌اندازی Ollama', 'Start Ollama')}</button></div>`;
+    } else {
+      html = `<div class="zm-ollama-box" id="zm-ollama-box"><div class="zm-ollama-info"><b>Ollama</b><span>${T('Ollama نصب نیست. با یک کلیک نصبش کن', 'Ollama is not installed. Install it with one click')}</span></div><button type="button" class="btn primary" id="zz-mouse-ollama-btn">${T('نصب سریع Ollama', 'Quick-install Ollama')}</button></div>`;
     }
-    if (html) box.innerHTML = html;
+    box.innerHTML = html;
+    const ob = $('zz-mouse-ollama-btn'); if (ob) ob.onclick = () => onInstallOllama();
   }
+
+  function renderMouseSettingsModels() {
+    const box = $('zz-mouse-models'); if (!box) return;
+    const d = MD.detect;
+    const sel = currentSel();
+    const providers = (d && d.providers) || [];
+    const running = providers.filter(p => p.running);
+    let html = '';
+    if (!d) html = `<div class="zz-hint">${T('در حال جست‌وجوی مدل‌های محلی…', 'Looking for local models…')}</div>`;
+    else if (!running.length) html = `<div class="zz-hint">${T('هیچ سرور مدل محلی روشن نیست', 'No local model server is running')}</div>`;
+    else {
+      for (const p of running) {
+        const models = p.models || [];
+        html += `<div class="zm-prov" data-zm-prov="${esc2(p.endpoint + '|' + p.kind)}">
+          <div class="zm-prov-hd"><b>${esc2(p.name === 'Custom' ? p.endpoint : p.name)}</b><span class="zm-tag ok">${T('در حال اجرا', 'Running')}${p.version ? ' · ' + esc2(p.version) : ''}</span></div>`;
+        if (!models.length) html += `<div class="zz-hint">${T('هیچ مدلی نصب نیست', 'No model is installed')}</div>`;
+        else html += `<div class="zm-chips">` + models.map(m => {
+          const on = sel.model === m.id && sel.endpoint === p.endpoint && sel.kind === p.kind;
+          return `<button type="button" class="zz-chip-btn zm-model-chip ${on ? 'on' : ''}" data-zz-mouse-model="${esc2(m.id)}" data-zz-mouse-endpoint="${esc2(p.endpoint)}" data-zz-mouse-kind="${esc2(p.kind)}" data-zz-mouse-provider="${esc2(p.name)}">
+            <span>${esc2(m.id)}</span>
+            ${m.vision ? `<span class="zm-vis">${T('بینایی', 'Vision')}</span>` : `<span class="zm-vis warn">${T('بدون قابلیت تصویر', 'No vision')}</span>`}
+            ${m.size ? `<span class="zm-size">${esc2(fmtSize(m.size))}</span>` : ''}
+          </button>`;
+        }).join('') + `</div>`;
+        html += `</div>`;
+      }
+    }
+    box.innerHTML = html;
+    box.querySelectorAll('[data-zz-mouse-model]').forEach(el => {
+      el.onclick = () => {
+        const st = MD.status;
+        if (st && (st.phase === 'running' || st.phase === 'reviewing' || st.phase === 'starting' || st.phase === 'paused')) {
+          if (typeof toast === 'function') toast(T('اول کار را متوقف کن', 'Stop the task first'));
+          return;
+        }
+        saveMouse({ endpoint: el.dataset.zzMouseEndpoint, kind: el.dataset.zzMouseKind, providerName: el.dataset.zzMouseProvider, model: el.dataset.zzMouseModel });
+        MD.status = Object.assign({}, MD.status || { phase: 'stopped' }, { model: el.dataset.zzMouseModel, endpoint: el.dataset.zzMouseEndpoint, kind: el.dataset.zzMouseKind });
+        renderMouseSettingsModels();
+        renderStatus();
+        if (typeof toast === 'function') toast((el.dataset.zzMouseModel) + ' ' + T('انتخاب شد', 'selected'));
+      };
+    });
+    const recBox = $('zz-mouse-rec'); if (!recBox) return;
+    const ollama = running.find(p => p.kind === 'ollama');
+    if (!ollama) { recBox.innerHTML = `<div class="zz-hint">${T('برای نصب مدل پیشنهادی، اول Ollama را روشن کن.', 'Start Ollama first to install a suggested model.')}</div>`; return; }
+    const have = new Set((ollama.models || []).map(m => m.id));
+    recBox.innerHTML = RECOMMENDED.map(r => {
+      const installed = have.has(r.id) || [...have].some(x => x.startsWith(r.id + ':'));
+      const pull = MD.pulls[r.id];
+      const pulling = !!(pull && !pull.done);
+      return `<div class="zm-rec-row" data-zm-rec="${esc2(r.id)}">
+        <div class="zm-rec-inf"><b>${esc2(r.id)}</b><span class="zm-size">${esc2(r.size)}</span><div class="zz-hint">${T(r.fa, r.en)}</div></div>
+        <div class="zm-rec-act">
+          ${installed && !pulling
+            ? `<span class="zm-tag ok">${T('نصب‌شده', 'Installed')}</span>`
+            : `<button type="button" class="btn ghost zm-pull-btn" data-zz-mouse-pull="${esc2(r.id)}" data-zz-mouse-pull-ep="${esc2(ollama.endpoint)}" ${pulling ? 'disabled' : ''}>${pulling ? T('در حال نصب مدل…', 'Installing model…') : T('نصب', 'Install')}</button>`}
+          ${pulling ? `<button type="button" class="btn ghost zm-pull-cancel" data-zz-mouse-pull-cancel="${esc2(r.id)}">${T('لغو', 'Cancel')}</button>` : ''}
+          <div class="zm-pull" data-zz-mouse-pull-prog="${esc2(r.id)}">${pull ? pullHTML(pull) : ''}</div>
+        </div>
+      </div>`;
+    }).join('');
+    recBox.querySelectorAll('[data-zz-mouse-pull]').forEach(el => { el.onclick = () => onPullModel(el.dataset.zzMousePull, el.dataset.zzMousePullEp); });
+    recBox.querySelectorAll('[data-zz-mouse-pull-cancel]').forEach(el => {
+      el.onclick = async () => {
+        try { if (Z && Z.localModelsCancelPull) await Z.localModelsCancelPull(); } catch (e) {}
+        const model = el.dataset.zzMousePullCancel;
+        if (model && MD.pulls[model]) { MD.pulls[model].done = true; MD.pulls[model].cancelled = true; }
+        renderMouseSettingsModels();
+      };
+    });
+  }
+
+  window.zzBindMouseSettings = function (body) {
+    if (!body) return;
+    const q = s => body.querySelector(s);
+    const scan = q('#zz-mouse-scan'); if (scan) scan.onclick = () => detectModels(true);
+    const ep = q('#zz-mouse-ep'), kind = q('#zz-mouse-kind'), key = q('#zz-mouse-key');
+    const saveB = q('#zz-mouse-save');
+    if (saveB) saveB.onclick = async () => {
+      const epv = String((ep && ep.value) || '').trim().replace(/\/+$/, '');
+      const kv = (kind && kind.value) === 'openai-compat' ? 'openai-compat' : 'ollama';
+      const keyv = String((key && key.value) || '').trim();
+      if (!/^https?:\/\/[^\s]+$/i.test(epv)) { if (typeof toast === 'function') toast(T('آدرس سرور درست نیست', 'The server address is not valid')); return; }
+      const sel = currentSel();
+      const changed = epv !== sel.endpoint || kv !== sel.kind;
+      saveMouse({ endpoint: epv, kind: kv, providerName: 'Custom', model: changed ? '' : sel.model, apiKey: kv === 'openai-compat' ? keyv : '' });
+      await detectModels(true);
+      renderMouseSettingsModels();
+      renderMouseOllamaBox();
+      if (typeof toast === 'function') toast(T('Endpoint ذخیره شد', 'Endpoint saved'));
+    };
+    const eye = q('#zz-mouse-eye');
+    if (eye) eye.onclick = () => { if (!key) return; const show = key.type === 'password'; key.type = show ? 'text' : 'password'; eye.innerHTML = show ? IC.eyeOff : IC.eye; };
+    body.querySelectorAll('[data-zz-mouse-preset]').forEach(el => {
+      el.onclick = () => {
+        const p = el.dataset.zzMousePreset;
+        if (ep) ep.value = p === 'openai' ? 'https://api.openai.com/v1' : p === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'http://127.0.0.1:11434';
+        if (kind) kind.value = p === 'ollama' ? 'ollama' : 'openai-compat';
+        if (key) key.focus();
+      };
+    });
+    renderMouseSettingsModels();
+    renderMouseOllamaBox();
+    if (!MD.detect && HASZ) detectModels(false);
+  };
 
   /* ---------- actions ---------- */
   async function detectModels(manual) {
@@ -679,32 +707,35 @@
     MD.detecting = true;
     const sel = currentSel();
     if (MD.menuOpen) renderModels();
+    if (document.body.dataset.page === 'settings') renderMouseSettingsModels();
     try {
       const r = await Z.localModelsDetect({ endpoint: sel.endpoint, kind: sel.kind, apiKey: sel.apiKey });
       MD.detect = r && r.ok ? r : { providers: [], apps: {} };
     } catch (e) { MD.detect = { providers: [], apps: {} }; }
     MD.detecting = false;
     if (MD.menuOpen) renderModels();
+    if (document.body.dataset.page === 'settings') { renderMouseSettingsModels(); renderMouseOllamaBox(); }
     if (manual && MD.detect && !MD.detect.providers.some(p => p.running || p.id === 'custom') && typeof toast === 'function') toast(T('هیچ سرور مدل محلی روشن نیست', 'No local model server is running'));
   }
 
   async function onInstallOllama() {
     if (!HASZ || MD.install) return;
     MD.install = { phase: 'download', percent: 0 };
-    renderInstallBox();
+    renderMouseOllamaBox();
     let r;
     try { r = await Z.localModelsInstallOllama(); } catch (e) { r = { ok: false, error: 'install', detail: e.message || '' }; }
     if (r && r.ok) {
       if (typeof toast === 'function') toast(T('Ollama آماده شد', 'Ollama is ready'));
       MD.install = null;
       await detectModels(false);
-      if (MD.menuOpen) renderModels();
+      renderMouseOllamaBox();
+      renderMouseSettingsModels();
     } else {
       MD.install = { phase: 'error', detail: (r && (r.error || r.detail)) || '' };
-      renderInstallBox();
+      renderMouseOllamaBox();
       if (typeof toast === 'function') toast(T('نصب Ollama ناموفق بود', 'Ollama install failed'));
       const ins = MD.install;
-      setTimeout(() => { if (MD.install === ins) { MD.install = null; if (MD.menuOpen) renderModels(); } }, 6000);
+      setTimeout(() => { if (MD.install === ins) { MD.install = null; renderMouseOllamaBox(); } }, 6000);
     }
   }
 
@@ -712,7 +743,7 @@
     if (!HASZ || !model) return;
     if (MD.pulls[model] && !MD.pulls[model].done) return;
     MD.pulls[model] = { status: '', percent: 0, done: false };
-    renderModels();
+    renderMouseSettingsModels();
     let r;
     try { r = await Z.localModelsPull({ model, endpoint }); } catch (e) { r = { ok: false, error: e.message || '' }; }
     if (r && r.ok) {
@@ -721,17 +752,17 @@
       await new Promise(res => setTimeout(res, 500));
       await detectModels(false);
       MD.pulls[model] = { done: true, percent: 100 };
-      renderModels();
+      renderMouseSettingsModels();
       renderStatus();
     } else if (r && r.error === 'busy') {
       MD.pulls[model] = { done: true, error: 'busy' };
-      renderModels();
+      renderMouseSettingsModels();
     } else if (r && r.cancelled) {
       MD.pulls[model] = { done: true, cancelled: true };
-      renderModels();
+      renderMouseSettingsModels();
     } else if (!r || !r.cancelled) {
       MD.pulls[model] = { done: true, error: (r && r.error) || 'error' };
-      renderModels();
+      renderMouseSettingsModels();
       if (typeof toast === 'function') toast(T('نصب مدل ناموفق بود', 'Model install failed'));
     }
   }
@@ -880,14 +911,14 @@
         if (ev.type === 'install') {
           if (ev.phase === 'download') MD.install = { phase: 'download', percent: ev.percent || 0 };
           else MD.install = { phase: ev.phase };
-          if (document.body.dataset.page === 'mouse') {
+          if (document.body.dataset.page === 'settings') {
+            renderMouseOllamaBox();
             if (ev.phase === 'done') { setTimeout(() => { if (MD.install && MD.install.phase === 'done') { MD.install = null; detectModels(false); } }, 400); }
-            else renderInstallBox();
           }
         } else if (ev.type === 'pull') {
           MD.pulls[ev.model] = { status: ev.status || '', percent: ev.percent, done: !!ev.done, error: ev.error || '', cancelled: !!ev.cancelled };
-          if (document.body.dataset.page === 'mouse' && MD.menuOpen) {
-            const el = document.querySelector(`[data-zm-pull="${(window.CSS && CSS.escape) ? CSS.escape(ev.model) : ev.model}"]`);
+          if (document.body.dataset.page === 'settings') {
+            const el = document.querySelector(`[data-zz-mouse-pull-prog="${(window.CSS && CSS.escape) ? CSS.escape(ev.model) : ev.model}"]`);
             if (el) el.innerHTML = pullHTML(MD.pulls[ev.model]);
           }
         }
@@ -942,5 +973,15 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 0));
   else setTimeout(start, 0);
 
-  window.ZZ_MOUSE = { enterMouse, detectModels, getStatus: () => MD.status };
+  window.ZZ_MOUSE = {
+    enterMouse, detectModels, getStatus: () => MD.status,
+    getState: () => ({ detect: MD.detect, detecting: MD.detecting, install: MD.install, pulls: MD.pulls, sel: currentSel() }),
+    saveConfig: (patch) => saveMouse(patch),
+    installOllama: onInstallOllama,
+    pullModel: onPullModel,
+    cancelPull: async () => { try { if (Z && Z.localModelsCancelPull) await Z.localModelsCancelPull(); } catch (e) {} },
+    recommended: RECOMMENDED,
+    fmtSize, pullHTML, statusFa,
+    refreshSettings: () => { if (document.body.dataset.page === 'settings') { renderMouseSettingsModels(); renderMouseOllamaBox(); } },
+  };
 })();
