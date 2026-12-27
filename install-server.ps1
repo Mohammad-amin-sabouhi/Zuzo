@@ -1,6 +1,8 @@
 # Zuzo Server — one-command installer for Windows PowerShell.
 # Usage: irm https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.ps1 | iex
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 $Repo = if ($env:ZUZO_REPO) { $env:ZUZO_REPO } else { 'Mohammad-amin-sabouhi/Zuzo' }
 $Branch = if ($env:ZUZO_BRANCH) { $env:ZUZO_BRANCH } else { 'main' }
 $HomeDir = if ($env:ZUZO_HOME) { $env:ZUZO_HOME } else { Join-Path $env:USERPROFILE '.zuzo-server' }
@@ -25,7 +27,8 @@ New-Item -ItemType Directory -Path $tmp -Force | Out-Null
 try {
   Write-Host "Downloading Zuzo from GitHub ($Repo@$Branch)..." -ForegroundColor Cyan
   $zip = Join-Path $tmp 'zuzo.zip'
-  Invoke-WebRequest -Uri "https://github.com/$Repo/archive/refs/heads/$Branch.zip" -OutFile $zip -UseBasicParsing
+  $zipUrl = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+  if (Get-Command curl.exe -ErrorAction SilentlyContinue) { & curl.exe -fsSL $zipUrl -o $zip } else { Invoke-WebRequest -Uri $zipUrl -OutFile $zip -UseBasicParsing }
   Expand-Archive -Path $zip -DestinationPath $tmp -Force
   $src = Get-ChildItem -Path $tmp -Directory | Where-Object { $_.Name -like 'Zuzo-*' } | Select-Object -First 1
   if (-not $src -or -not (Test-Path (Join-Path $src.FullName 'server'))) { throw 'Downloaded archive did not contain server/.' }
