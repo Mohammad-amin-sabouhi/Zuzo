@@ -14,7 +14,7 @@ node server/index.js help       # command reference
 
 Windows users can double-click `start-server.bat` in the repository root. Linux/macOS users can run `./start-server.sh`.
 
-The server listens on `http://127.0.0.1:8787` by default. Change host/port with `node server/index.js config` or `node server/index.js serve --port 8788 --host 0.0.0.0`.
+The server listens on `0.0.0.0:8787` by default so remote desktops can connect (use `zuzo-server network --local` for loopback only). It detects local IPs, public IP, proxy settings and local proxy ports at startup; if the port is busy it automatically picks the next free port. Run `zuzo-server network` to see the detected addresses and recommended URL.
 
 ## Terminal menu
 
@@ -30,6 +30,7 @@ The terminal UI is English-only so it renders correctly in Windows cmd, PowerShe
 8. Status & doctor
 9. Commands & help
 10. Desktop connection (create code)
+11. Network & public address
 0. Exit
 
 If the server is stopped, run `node server/index.js serve` to start it again, or `node server/index.js agent` to enter the agent environment directly.
@@ -41,7 +42,7 @@ If the server is stopped, run `node server/index.js serve` to start it again, or
 - `secrets.json` stores the API token, provider keys and Telegram token with restricted file permissions.
 - `data/sessions/` stores conversations; `data/memory/` stores `MEMORY.md`, `USER.md`, `SOUL.md`; `data/logs/` stores logs.
 - The API requires `Authorization: Bearer <token>` (or `X-Zuzo-Token`). `/api/health` is public.
-- The default bind address is loopback. If you expose the server publicly, put it behind HTTPS (reverse proxy / tunnel) and keep the token secret.
+- The default bind address is `0.0.0.0` so remote desktops can connect. Use `zuzo-server network --local` for loopback-only mode. If you expose the server publicly, open the firewall port, put it behind HTTPS (reverse proxy / tunnel) and keep the token secret.
 - Shell commands require approval by default. Approvals can be answered from the desktop dialog, the dashboard, Telegram (`/approve <id>` / `/deny <id>`) or the terminal chat. Auto-approve can be enabled in server settings for trusted machines.
 
 ## Providers
@@ -93,11 +94,12 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.ps1 | iex
 ```
 
-The installer fetches the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command and starts the server. Use `ZUZO_NO_START=1` to skip starting.
+The installer fetches the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command, runs `zuzo-server setup --auto` (bind `0.0.0.0`, detect public IP/proxy, print a connection code) and starts the server. Use `ZUZO_NO_START=1` to skip starting.
 
 ## Desktop connection
 
 - **Same PC**: start the server, then open Zuzo Desktop → **Settings → Zuzo Server** → **Connect to local server**. The server writes `~/.zuzo-server/desktop-connect.json` with a dedicated local token; the desktop app detects it automatically.
 - **Remote / VPS**: open the dashboard → **Desktop** → **Generate connection code**, or run `zuzo-server pair --url https://your-domain`. Paste the `zuzo://connect?...` code in Zuzo Desktop → **Settings → Zuzo Server → Quick connect**.
-- Each desktop token is independent and revocable from the dashboard or with `zuzo-server pair --list` / `--revoke <id>` / `--revoke-all`.
+- Each desktop token is independent and revocable from the dashboard or with `zuzo-server pair --list` / `--revoke <id>` / `--revoke-all`. `zuzo-server pair` uses the detected public IP by default; add `--local` for `127.0.0.1` or `--url https://your-domain` behind a reverse proxy.
+- Outbound server requests (providers, Telegram, web tools, local model APIs) use `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` when set, while loopback addresses bypass the proxy.
 - Manual URL/token entry remains available. The desktop app routes chat, tools, approvals and local-model operations to the server. Disconnect at any time to return to local providers.

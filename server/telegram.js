@@ -1,4 +1,5 @@
 'use strict';
+const { proxyFetch } = require('./http');
 const crypto = require('crypto');
 const cfgmod = require('./config');
 const sessions = require('./sessions');
@@ -33,7 +34,7 @@ function escapeHtml(s) {
 
 async function telegramApi(token, method, params = {}, signal) {
   const url = API_BASE + encodeURIComponent(token) + '/' + method;
-  const res = await fetch(url, {
+  const res = await proxyFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),

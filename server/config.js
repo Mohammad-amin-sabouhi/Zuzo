@@ -53,13 +53,18 @@ const DEFAULT_AGENT = {
 const DEFAULT_CONFIG = {
   version: 1,
   serverName: 'Zuzo Server',
-  host: '127.0.0.1',
+  host: '0.0.0.0',
   port: 8787,
   defaultProvider: '',
   defaultModel: '',
   workspace: WORKSPACE_DIR,
   providers: [],
   agent: { ...DEFAULT_AGENT },
+  network: {
+    autoDetect: true,
+    publicUrl: '',
+    proxy: 'auto',
+  },
   local: {
     ollamaUrl: 'http://127.0.0.1:11434',
     lmStudioUrl: 'http://127.0.0.1:1234/v1',
@@ -114,6 +119,7 @@ function loadConfig() {
   if (!Array.isArray(cfg.cron)) cfg.cron = [];
   if (!Array.isArray(cfg.skills)) cfg.skills = [];
   cfg.agent = { ...DEFAULT_AGENT, ...(cfg.agent || {}) };
+  cfg.network = { ...DEFAULT_CONFIG.network, ...(cfg.network || {}) };
   cfg.local = { ...DEFAULT_CONFIG.local, ...(cfg.local || {}) };
   cfg.telegram = { ...DEFAULT_CONFIG.telegram, ...(cfg.telegram || {}) };
   if (!cfg.workspace) cfg.workspace = WORKSPACE_DIR;
@@ -247,12 +253,17 @@ function revokeAllPairingTokens() {
   return n;
 }
 
-function getOrCreateLocalPairingToken() {
+function getOrCreatePairingToken(label) {
+  const name = String(label || 'Desktop').trim() || 'Desktop';
   const s = loadSecrets();
   const now = Date.now();
-  let t = s.pairingTokens.find(x => x && x.label === 'Local desktop' && x.token && (!x.expiresAt || Date.parse(x.expiresAt) > now));
-  if (!t) t = createPairingToken('Local desktop');
+  let t = s.pairingTokens.find(x => x && x.label === name && x.token && (!x.expiresAt || Date.parse(x.expiresAt) > now));
+  if (!t) t = createPairingToken(name);
   return t;
+}
+
+function getOrCreateLocalPairingToken() {
+  return getOrCreatePairingToken('Local desktop');
 }
 
 function writeDesktopConnectFile(url, token, name) {
@@ -423,5 +434,5 @@ module.exports = {
   normalizeProviderInput, upsertProvider, removeProvider, setDefault, resolveProvider,
   getTelegramToken, setTelegramToken, maskSecret,
   makeConnectCode, createPairingToken, listPairingTokens, verifyServerToken, revokePairingToken, revokeAllPairingTokens,
-  getOrCreateLocalPairingToken, writeDesktopConnectFile, removeDesktopConnectFile,
+  getOrCreatePairingToken, getOrCreateLocalPairingToken, writeDesktopConnectFile, removeDesktopConnectFile,
 };

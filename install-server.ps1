@@ -42,6 +42,7 @@ try {
   Write-Host "Zuzo Server installed at $AppDir" -ForegroundColor Green
   Write-Host "Command: $cmd" -ForegroundColor Green
   Write-Host "Add to PATH: $BinDir" -ForegroundColor DarkGray
+  try { & node (Join-Path $destServer 'index.js') setup --auto } catch { Write-Host "Auto setup warning: $($_.Exception.Message)" -ForegroundColor Yellow }
   if ($NoStart -eq '1') {
     Write-Host "Start the server:  $cmd serve"
     Write-Host "Open the menu:    $cmd"

@@ -22,8 +22,9 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - Telegram bot with a step-by-step setup wizard, allowed-user pairing, slash commands and command approvals.
 - Local models on the server: Ollama detection, hardware check, model recommendations, pull/delete and LM Studio detection. Desktop clients can use these models through the server.
 - Scheduled tasks (cron-style) with Telegram delivery or stored results.
+- Automatic network detection: local IPs, public IP, proxy environment/local proxy ports, recommended public URL and automatic port fallback.
 - Dedicated desktop pairing tokens with one-paste connection codes (`zuzo-server pair` or dashboard → Desktop), revocable independently.
-- One-command install from GitHub (`install-server.sh` / `install-server.ps1`), one-command startup, doctor checks, logs, token rotation and command help.
+- One-command install from GitHub (`install-server.sh` / `install-server.ps1`), non-interactive auto setup, one-command startup, doctor checks, logs, token rotation and command help.
 
 ## Quick start — Desktop
 
@@ -56,7 +57,7 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.ps1 | iex
 ```
 
-The installer downloads the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command and starts the server. Set `ZUZO_NO_START=1` to install without starting, or `ZUZO_MENU=1` to open the terminal menu after install. On Linux/macOS, if Node.js 18+ is missing, the installer downloads a portable Node.js runtime automatically.
+The installer downloads the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command, runs `zuzo-server setup --auto` (binds `0.0.0.0`, detects the public IP/proxy and prints a connection code) and starts the server. Set `ZUZO_NO_START=1` to install without starting, or `ZUZO_MENU=1` to open the terminal menu after install. On Linux/macOS, if Node.js 18+ is missing, the installer downloads a portable Node.js runtime automatically.
 
 ### Run from a clone
 
@@ -93,8 +94,11 @@ node server/index.js agent      # chat with the agent in the terminal
 node server/index.js config     # server settings
 node server/index.js doctor     # diagnose configuration
 node server/index.js token      # show API token (add --rotate to rotate)
-node server/index.js pair       # create a desktop connection code/token
+node server/index.js pair       # create a desktop connection code/token (uses detected public IP)
 node server/index.js pair --list  # list desktop tokens (--revoke <id>, --revoke-all)
+node server/index.js network    # show local IPs, public IP, proxy and recommended URL
+node server/index.js network --expose  # bind 0.0.0.0 for remote desktops (--local for loopback)
+node server/index.js setup --auto  # non-interactive setup + connection code
 node server/index.js logs       # recent logs
 node server/index.js help       # full command reference
 ```
@@ -144,6 +148,7 @@ All `/api/*` routes except `/api/health` require `Authorization: Bearer <token>`
 
 - `GET /api/health`, `GET /api/status`, `GET /api/commands`, `GET /api/logs`
 - `GET/POST /api/pairing`, `DELETE /api/pairing/:id`, `POST /api/pairing/revoke-all` (dedicated desktop tokens and connection codes)
+- `GET /api/network` (detected local/public IPs, proxy, recommended URL)
 - `GET/POST /api/providers`, `POST /api/providers/:id/test`, `GET /api/providers/:id/models`, `DELETE /api/providers/:id`, `POST /api/default`
 - `GET /api/local/status`, `POST /api/local/pull` (SSE progress), `DELETE /api/local/models/:name`, `GET /api/hardware`
 - `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id`, `POST /api/sessions/:id/clear`
@@ -167,7 +172,7 @@ wallpaper/, character/  Source images for preset backgrounds and avatars
 
 ## Security notes
 
-- Keep the API token private. The server binds to `127.0.0.1` by default; use a reverse proxy with TLS if exposing it to the internet.
+- Keep the API token private. The server binds to `0.0.0.0` by default so remote desktops can connect; use `zuzo-server network --local` for loopback-only mode, open the firewall port, and put the server behind HTTPS (reverse proxy/tunnel) when exposing it to the internet.
 - Shell commands require approval unless auto-approve is explicitly enabled. Review commands before approving.
 - API keys are stored on the server in `secrets.json` and are redacted from API responses.
 - The desktop app stores its own state locally; server tokens are only sent to the configured server URL.
@@ -176,7 +181,8 @@ wallpaper/, character/  Source images for preset backgrounds and avatars
 
 - **دسکتاپ Zuzo**: رابط فارسی راست‌به‌چپ با گزینه انگلیسی، چت، پروژه‌ها، بات‌ها، اتاق‌ها، کتابخانه، Live، Mouse، مدل‌های لوکال و اتصال به سرور.
 - **نسخه سرور Zuzo**: منوی ترمینال انگلیسی، داشبورد وب، API، پرووایدرها، ربات تلگرام با ویزارد مرحله‌به‌مرحله، مدل‌های لوکال روی سرور، حافظه، اسکیل‌ها، کارهای زمان‌بندی‌شده و تأیید دستورها.
-- **راه‌اندازی سرور**: `node server/index.js` یا `start-server.bat`؛ نصب یک‌دستوری از گیت‌هاب: `curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash` (ویندوز: `irm .../install-server.ps1 | iex`).
+- **راه‌اندازی سرور**: `node server/index.js` یا `start-server.bat`؛ نصب یک‌دستوری از گیت‌هاب: `curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash` (ویندوز: `irm .../install-server.ps1 | iex`). نصب‌کننده خودکار `setup --auto` را اجرا می‌کند، روی `0.0.0.0` گوش می‌دهد، IP عمومی و پروکسی را تشخیص می‌دهد و کد اتصال می‌سازد.
+- **شبکه و پروکسی**: `zuzo-server network` آی‌پی‌های لوکال/عمومی، پروکسی‌های env و پورت‌های پروکسی محلی را نشان می‌دهد؛ درخواست‌های خروجی سرور از پروکسی‌های تشخیص‌داده‌شده استفاده می‌کنند و در صورت اشغال بودن پورت، پورت بعدی آزاد خودکار انتخاب می‌شود.
 - **اتصال ساده دسکتاپ**: اگر سرور روی همان سیستم است، در **تنظیمات ← سرور Zuzo** دکمه «اتصال به سرور همین سیستم» را بزنید. برای سرور ریموت، از داشبورد بخش **Desktop** یا دستور `zuzo-server pair` کد اتصال بگیرید و در بخش «اتصال سریع» بچسبانید؛ نیازی به وارد کردن آدرس و توکن نیست.
 - **منوهای شیشه‌ای**: منوهای کشویی دسکتاپ شناور و شیشه‌ای شدند و پس‌زمینه مشکی آن‌ها حذف شد.
 - **راهنمای دستورات**: `node server/index.js help` یا گزینه ۹ در منوی ترمینال.

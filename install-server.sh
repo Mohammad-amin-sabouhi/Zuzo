@@ -79,6 +79,7 @@ chmod +x "$BIN_DIR/zuzo-server"
 
 ok "Zuzo Server installed at $APP_DIR"
 ok "Command: $BIN_DIR/zuzo-server"
+"$BIN_DIR/zuzo-server" setup --auto || true
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *) printf 'Add it to PATH: export PATH="%s:$PATH"\n' "$BIN_DIR" ;;

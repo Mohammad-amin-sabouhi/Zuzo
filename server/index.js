@@ -53,7 +53,20 @@ async function main() {
     return;
   }
   if (cmd === 'setup') {
-    await cli.setupWizard();
+    if (args.flags.auto) {
+      const flag = (k) => (args.flags[k] && args.flags[k] !== true ? String(args.flags[k]) : '');
+      await cli.setupAuto({ host: flag('host'), port: flag('port') });
+    } else await cli.setupWizard();
+    return;
+  }
+  if (cmd === 'network' || cmd === 'net') {
+    const flag = (k) => (args.flags[k] && args.flags[k] !== true ? String(args.flags[k]) : '');
+    await cli.networkCommand({
+      expose: !!args.flags.expose,
+      localOnly: !!args.flags.local,
+      publicUrl: args.flags['public-url'] !== undefined ? flag('public-url') : undefined,
+      json: !!args.flags.json,
+    });
     return;
   }
   if (cmd === 'providers' || cmd === 'provider') {
@@ -93,6 +106,7 @@ async function main() {
       revokeAll: !!args.flags['revoke-all'],
       label: flag('label') || args._[1] || '',
       url: flag('url'),
+      local: !!args.flags.local,
     });
     return;
   }

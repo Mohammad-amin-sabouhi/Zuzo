@@ -1,4 +1,5 @@
 'use strict';
+const { proxyFetch } = require('./http');
 const readline = require('readline');
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,7 @@ const { ZuzoServer } = require('./server');
 const { runAgent } = require('./agent');
 const { getHelpText, CLI_COMMANDS, AGENT_COMMANDS } = require('./commands');
 const log = require('./logger');
+const network = require('./network');
 
 const useColor = !process.env.NO_COLOR && process.stdout.isTTY;
 const C = useColor ? {
@@ -277,7 +279,7 @@ async function telegramWizard() {
 
 async function telegramApiSend(token, chatId, text) {
   const base = process.env.ZUZO_TELEGRAM_API_BASE || 'https://api.telegram.org/bot';
-  const res = await fetch(`${base}${encodeURIComponent(token)}/sendMessage`, {
+  const res = await proxyFetch(`${base}${encodeURIComponent(token)}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
   });
@@ -393,14 +395,26 @@ async function pairCommand(opts = {}) {
   const cfg = cfgmod.loadConfig();
   const label = String(opts.label || 'Windows desktop').trim() || 'Windows desktop';
   const item = cfgmod.createPairingToken(label);
-  const host = cfg.host === '0.0.0.0' || cfg.host === '::' ? '127.0.0.1' : cfg.host;
-  const url = String(opts.url || `http://${host}:${cfg.port}`).replace(/\/+$/, '');
+  let url = String(opts.url || '').replace(/\/+$/, '');
+  let net = null;
+  if (!url) {
+    if (opts.local) url = `http://127.0.0.1:${cfg.port}`;
+    else {
+      net = await network.detectNetwork({ port: cfg.port, host: cfg.host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: 1800 });
+      url = net.recommendedUrl;
+    }
+  }
   const code = cfgmod.makeConnectCode(url, item.token, cfg.serverName);
   line('');
   ok('Desktop connection token created.');
   line(`  Label:   ${item.label}`);
   line(`  Token:   ${item.token}`);
   line(`  Server:  ${url}`);
+  if (net) {
+    line(`  Public IP: ${net.publicIps.join(', ') || '(not detected)'} · Local IPs: ${net.localIps.join(', ') || '(none)'}`);
+    if (net.proxy.active) line(`  Proxy:   ${net.proxy.https || net.proxy.http || net.proxy.all}`);
+    else if (net.localProxies.length) line(`  Local proxy ports: ${net.localProxies.map(p => p.port).join(', ')}`);
+  }
   line('');
   line(C.bold + 'Connection code (copy this):' + C.reset);
   line(C.cyan + code + C.reset);
@@ -410,7 +424,54 @@ async function pairCommand(opts = {}) {
   return item;
 }
 
+async function setupAuto(opts = {}) {
+  const cfg = cfgmod.loadConfig();
+  cfg.host = opts.host || '0.0.0.0';
+  if (opts.port) cfg.port = Number(opts.port);
+  if (!cfg.workspace) cfg.workspace = cfgmod.WORKSPACE_DIR;
+  cfgmod.saveConfig(cfg);
+  const net = await network.detectNetwork({ port: cfg.port, host: cfg.host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: 2200 });
+  const pair = cfgmod.getOrCreatePairingToken('Desktop');
+  const code = cfgmod.makeConnectCode(net.recommendedUrl, pair.token, cfg.serverName);
+  line('');
+  ok('Auto setup complete.');
+  line(`  Bind:       ${cfg.host}:${cfg.port}`);
+  line(`  Public IP:  ${net.publicIps.join(', ') || '(not detected)'}`);
+  line(`  Local IPs:  ${net.localIps.join(', ') || '(none)'}`);
+  line(`  Proxy:      ${net.proxy.active ? (net.proxy.https || net.proxy.http || net.proxy.all) : (net.localProxies.length ? 'local proxy port(s): ' + net.localProxies.map(p => p.port).join(', ') : 'none detected')}`);
+  line(`  URL:        ${net.recommendedUrl}`);
+  line('');
+  line(C.bold + 'Desktop connection code:' + C.reset);
+  line(C.cyan + code + C.reset);
+  line('');
+  line(C.dim + 'Paste it in Zuzo desktop → Settings → Zuzo Server → Quick connect.' + C.reset);
+  return { cfg, net, code };
+}
+
+async function networkCommand(opts = {}) {
+  const cfg = cfgmod.loadConfig();
+  if (opts.expose) { cfg.host = '0.0.0.0'; cfgmod.saveConfig(cfg); ok('Server host set to 0.0.0.0 (all interfaces).'); }
+  if (opts.localOnly) { cfg.host = '127.0.0.1'; cfgmod.saveConfig(cfg); ok('Server host set to 127.0.0.1 (loopback only).'); }
+  if (opts.publicUrl !== undefined) { cfg.network.publicUrl = String(opts.publicUrl || '').replace(/\/+$/, ''); cfgmod.saveConfig(cfg); ok('Public URL saved: ' + (cfg.network.publicUrl || '(auto)')); }
+  const net = await network.detectNetwork({ port: cfg.port, host: cfg.host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: 2200 });
+  if (opts.json) { console.log(JSON.stringify({ config: { host: cfg.host, port: cfg.port, publicUrl: cfg.network.publicUrl }, network: net }, null, 2)); return net; }
+  title('Network & public address');
+  line(`  Bind:          ${cfg.host}:${cfg.port} (${net.exposed ? 'exposed' : 'loopback only'})`);
+  line(`  Hostname:      ${net.hostname}`);
+  line(`  Local IPs:     ${net.localIps.join(', ') || '(none)'}`);
+  line(`  Public IPs:    ${net.publicIps.join(', ') || '(not detected)'}`);
+  line(`  Proxy env:     ${net.proxy.active ? JSON.stringify({ http: net.proxy.http, https: net.proxy.https, all: net.proxy.all, noProxy: net.proxy.noProxy }) : 'none'}`);
+  line(`  Local proxies: ${net.localProxies.length ? net.localProxies.map(p => p.type + '://127.0.0.1:' + p.port).join(', ') : 'none detected'}`);
+  line(`  Local URL:     ${net.localUrl}`);
+  line(`  LAN URLs:      ${net.lanUrls.join(', ') || '(none)'}`);
+  line(`  Public URL:    ${net.publicUrl}`);
+  line(`  Recommended:   ${net.recommendedUrl}`);
+  if (!net.exposed) warn('Server is bound to loopback. Run "zuzo-server network --expose" to allow remote desktop connections.');
+  return net;
+}
+
 async function serveCommand(opts = {}) {
+
 
   const server = new ZuzoServer({ host: opts.host, port: opts.port, exitOnShutdown: true });
   try {
@@ -418,10 +479,22 @@ async function serveCommand(opts = {}) {
     line('');
     line(C.green + C.bold + '  Zuzo Server is running' + C.reset);
     line(`  Dashboard:  ${C.cyan}${infoRes.url}/${C.reset}`);
+    if (infoRes.publicUrl && infoRes.publicUrl !== infoRes.url) line(`  Public:     ${C.cyan}${infoRes.publicUrl}/${C.reset}`);
     line(`  API:        ${C.cyan}${infoRes.url}/api${C.reset}`);
     line(`  Health:     ${C.cyan}${infoRes.url}/api/health${C.reset}`);
     line(`  Token:      ${C.bold}${infoRes.token}${C.reset}`);
     line(`  Data:       ${cfgmod.HOME}`);
+    if (infoRes.network) {
+      line(`  Bind:       ${infoRes.network.bindHost}:${infoRes.network.port} (${infoRes.network.exposed ? 'exposed' : 'loopback only'})`);
+      line(`  Public IP:  ${infoRes.network.publicIps.join(', ') || '(not detected)'} · Local IPs: ${infoRes.network.localIps.join(', ') || '(none)'}`);
+      if (infoRes.network.proxy && infoRes.network.proxy.active) line(`  Proxy:      ${infoRes.network.proxy.https || infoRes.network.proxy.http || infoRes.network.proxy.all}`);
+    }
+    if (infoRes.connectCode) {
+      line('');
+      line(C.bold + '  Desktop connection code:' + C.reset);
+      line('  ' + C.cyan + infoRes.connectCode + C.reset);
+      line(C.dim + '  Paste it in Zuzo desktop → Settings → Zuzo Server → Quick connect.' + C.reset);
+    }
     line('');
     line(C.dim + '  Desktop app: Settings → Zuzo Server → Quick connect (local server is auto-detected).' + C.reset);
     line(C.dim + '  Remote code: zuzo-server pair --url https://your-domain' + C.reset);
@@ -602,6 +675,10 @@ async function doctor() {
       check('Default provider test', r.ok, r.ok ? `${r.ms} ms` : r.error);
     } catch (e) { check('Default provider test', false, e.message); }
   }
+  const net = await network.detectNetwork({ port: cfg.port, host: cfg.host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: 1500 });
+  check('Network bind', net.exposed, `${cfg.host}:${cfg.port}${net.exposed ? '' : ' (loopback only; run zuzo-server network --expose)'}`);
+  check('Public IP detected', net.publicIps.length > 0, net.publicIps.join(', ') || 'not detected (NAT/firewall or offline)');
+  info(`Network: local ${net.localIps.join(', ') || '(none)'} · proxy ${net.proxy.active ? (net.proxy.https || net.proxy.http || net.proxy.all) : (net.localProxies.length ? 'local ports ' + net.localProxies.map(p => p.port).join(', ') : 'none')} · recommended ${net.recommendedUrl}`);
   const d = await localmodels.detect({ ollamaUrl: cfg.local.ollamaUrl, lmStudioUrl: cfg.local.lmStudioUrl });
   for (const p of d.providers) check(`Local ${p.name}`, p.running, p.running ? `${p.models.length} model(s)` : (p.error || 'not running'));
   const token = cfgmod.getTelegramToken();
@@ -630,6 +707,11 @@ async function statusCommand() {
   line(`  Telegram: ${token ? 'token configured' : 'not configured'} · ${cfg.telegram.enabled ? 'enabled' : 'disabled'} · users: ${(cfg.telegram.allowedUsers || []).join(', ') || '(none)'}`);
   const st = sessions.stats();
   line(`  Sessions: ${st.sessions} · Skills: ${st.skills} · Cron: ${st.cron}`);
+  const net = await network.detectNetwork({ port: cfg.port, host: cfg.host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: 1500 });
+  line(`  Bind: ${cfg.host}:${cfg.port} (${net.exposed ? 'exposed' : 'loopback only'})`);
+  line(`  Public IP: ${net.publicIps.join(', ') || '(not detected)'} · Local IPs: ${net.localIps.join(', ') || '(none)'}`);
+  line(`  Proxy: ${net.proxy.active ? (net.proxy.https || net.proxy.http || net.proxy.all) : (net.localProxies.length ? 'local ports ' + net.localProxies.map(p => p.port).join(', ') : 'none detected')}`);
+  line(`  Recommended URL: ${net.recommendedUrl}`);
   line(`  API token: ${cfgmod.maskSecret(cfgmod.getServerToken())} (use "zuzo-server token" to show)`);
 }
 
@@ -647,6 +729,7 @@ async function mainMenu() {
     line('  8. Status & doctor');
     line('  9. Commands & help');
     line(' 10. Desktop connection (create code)');
+    line(' 11. Network & public address');
     line('  0. Exit');
     line('');
     const ch = await ask('Choose', '0');
@@ -662,6 +745,7 @@ async function mainMenu() {
       else if (ch === '8') { await statusCommand(); await doctor(); }
       else if (ch === '9') { line(getHelpText()); }
       else if (ch === '10') { await pairCommand({}); }
+      else if (ch === '11') { await networkCommand({}); }
       else warn('Unknown option.');
     } catch (e) {
       if (e && e.name === 'AbortError') warn('Cancelled.');
@@ -675,5 +759,5 @@ async function mainMenu() {
 module.exports = {
   banner, mainMenu, serveCommand, setupWizard, providersMenu, addProviderWizard,
   modelsMenu, telegramMenu, telegramWizard, agentChat, configMenu, doctor,
-  statusCommand, printProviders, pairCommand, ask, askYesNo, closeRl,
+  statusCommand, printProviders, pairCommand, setupAuto, networkCommand, ask, askYesNo, closeRl,
 };

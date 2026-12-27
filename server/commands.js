@@ -4,6 +4,9 @@ const CLI_COMMANDS = [
   { cmd: 'zuzo-server', desc: 'Open the interactive English terminal menu' },
   { cmd: 'zuzo-server serve', desc: 'Start the API server, web dashboard and Telegram gateway' },
   { cmd: 'zuzo-server setup', desc: 'Run the full setup wizard (provider, model, workspace, Telegram, local models)' },
+  { cmd: 'zuzo-server setup --auto', desc: 'Non-interactive setup: bind all interfaces, detect public IP/proxy and print a connection code' },
+  { cmd: 'zuzo-server network', desc: 'Detect server IPs, public IP, proxy settings and the recommended connection URL' },
+  { cmd: 'zuzo-server network --expose', desc: 'Bind the server on 0.0.0.0 so remote desktops can connect (--local for loopback only)' },
   { cmd: 'zuzo-server providers', desc: 'List, add, test or remove model providers' },
   { cmd: 'zuzo-server models', desc: 'List, pull or delete local Ollama models' },
   { cmd: 'zuzo-server telegram', desc: 'Step-by-step Telegram bot setup wizard' },
@@ -45,6 +48,7 @@ function getHelpText() {
   lines.push('');
   lines.push('Tip: run "zuzo-server" with no arguments to open the menu. If the server stops, run "zuzo-server serve" to start it again, or "zuzo-server agent" to enter the agent environment.');
   lines.push('Desktop connection: run "zuzo-server pair" (or open the dashboard → Desktop) and paste the code in Zuzo desktop → Settings → Zuzo Server → Quick connect.');
+  lines.push('Network: run "zuzo-server network" to see local/public IPs, proxy settings and the recommended URL; use "--expose" to bind 0.0.0.0 or "--local" for loopback only.');
   return lines.join('\n');
 }
 

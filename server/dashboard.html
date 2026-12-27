@@ -126,6 +126,11 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
           </div>
         </div>
         <div class="card" style="margin-top:14px">
+          <h3>Detected server address</h3>
+          <div class="desc">Public IP, LAN IPs, proxy settings and the recommended URL detected at startup.</div>
+          <div id="pair-network" class="hint">Loading…</div>
+        </div>
+        <div class="card" style="margin-top:14px">
           <h3>Even simpler on the same machine</h3>
           <div class="desc">When Zuzo Server runs on the same Windows PC, the desktop app detects it automatically. Open <b>Settings → Zuzo Server</b> and click <b>Connect to local server</b>.</div>
           <pre>zuzo-server pair</pre>
@@ -309,7 +314,8 @@ async function loadOverview() {
     ['Active runs', String(s.activeRuns), s.pendingApprovals + ' pending approvals'],
   ];
   $('#overview-stats').innerHTML = cards.map(([k, v, sub]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v" title="${esc(v)}">${esc(v)}</div><div class="s" title="${esc(sub)}">${esc(sub)}</div></div>`).join('');
-  $('#overview-quick').innerHTML = `<p>Desktop app: <b>Settings → Zuzo Server → Quick connect</b> — paste a connection code from the <b>Desktop</b> page, or click <b>Connect to local server</b> when the server runs on the same PC.</p><p><button class="btn sm" id="overview-pair-btn">Generate desktop connection code</button></p><p>API health: <a href="/api/health" target="_blank">/api/health</a> · Dashboard: <span class="mono">${esc(location.origin)}</span></p><p>Terminal: <span class="mono">zuzo-server serve</span> · <span class="mono">zuzo-server agent</span> · <span class="mono">zuzo-server help</span></p>`;
+  const netUrl = s.network && s.network.recommendedUrl ? s.network.recommendedUrl : location.origin;
+  $('#overview-quick').innerHTML = `<p>Desktop app: <b>Settings → Zuzo Server → Quick connect</b> — paste a connection code from the <b>Desktop</b> page, or click <b>Connect to local server</b> when the server runs on the same PC.</p><p>Detected server URL: <span class="mono">${esc(netUrl)}</span>${s.network && s.network.publicIps && s.network.publicIps.length ? ' · public IP <span class="mono">' + esc(s.network.publicIps.join(', ')) + '</span>' : ''}</p><p><button class="btn sm" id="overview-pair-btn">Generate desktop connection code</button></p><p>API health: <a href="/api/health" target="_blank">/api/health</a> · Dashboard: <span class="mono">${esc(location.origin)}</span></p><p>Terminal: <span class="mono">zuzo-server serve</span> · <span class="mono">zuzo-server agent</span> · <span class="mono">zuzo-server help</span></p>`;
   const opb = $('#overview-pair-btn'); if (opb) opb.onclick = () => setPage('desktop');
   try {
     const l = await api('/api/logs?lines=30');
@@ -320,6 +326,16 @@ async function loadOverview() {
 /* ---------- desktop connection ---------- */
 async function loadDesktop() {
   try {
+    const nd = await api('/api/network').catch(() => ({ network: null }));
+    const n = nd.network || {};
+    const proxyTxt = n.proxy && n.proxy.active ? (n.proxy.https || n.proxy.http || n.proxy.all) : ((n.localProxies || []).length ? 'local ports ' + n.localProxies.map(p => p.port).join(', ') : 'none detected');
+    $('#pair-network').innerHTML = `<div class="list">
+      <div class="item"><div class="inf"><b>Bind address</b><small>${esc(n.bindHost || '—')}:${esc(String(n.port || ''))} · ${n.exposed ? 'exposed on the network' : 'loopback only'}</small></div><span class="badge ${n.exposed ? 'ok' : 'warn'}">${n.exposed ? 'exposed' : 'local only'}</span></div>
+      <div class="item"><div class="inf"><b>Public IP</b><small>${esc((n.publicIps || []).join(', ') || 'not detected')}</small></div></div>
+      <div class="item"><div class="inf"><b>Local IPs</b><small>${esc((n.localIps || []).join(', ') || 'none')}</small></div></div>
+      <div class="item"><div class="inf"><b>Proxy</b><small>${esc(proxyTxt)}</small></div></div>
+      <div class="item"><div class="inf"><b>Recommended URL</b><small class="mono">${esc(n.recommendedUrl || '—')}</small></div></div>
+    </div>`;
     const d = await api('/api/pairing');
     const list = d.tokens || [];
     $('#pair-list').innerHTML = list.length ? list.map(t => `<div class="item"><div class="inf"><b>${esc(t.label)} <span class="badge ${t.expired ? 'err' : 'ok'}">${t.expired ? 'expired' : 'active'}</span></b><small>${esc(t.id)} · ${esc(t.prefix)} · created ${new Date(t.createdAt).toLocaleString()}${t.lastUsedAt ? ' · last used ' + new Date(t.lastUsedAt).toLocaleString() : ''}</small></div><button class="btn sm danger" data-pair-revoke="${esc(t.id)}">Revoke</button></div>`).join('') : '<div class="hint">No dedicated desktop tokens yet. Generate one on the left.</div>';

@@ -1,4 +1,5 @@
 'use strict';
+const { proxyFetch } = require('./http');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -139,7 +140,7 @@ async function fetchText(rawUrl, maxBytes = MAX_FETCH_BYTES, timeoutMs = 15000) 
     let res = null;
     for (let hop = 0; hop < 4; hop++) {
       const u = await assertPublicUrl(current);
-      res = await fetch(u.toString(), {
+      res = await proxyFetch(u.toString(), {
         signal: ctrl.signal,
         redirect: 'manual',
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZuzoServer/1.0)', Accept: 'text/html,text/plain,application/json' },

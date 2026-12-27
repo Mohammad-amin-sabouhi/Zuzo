@@ -1,4 +1,5 @@
 'use strict';
+const { proxyFetch } = require('./http');
 const { execFile } = require('child_process');
 const sysinfo = require('./sysinfo');
 
@@ -11,7 +12,7 @@ async function fetchJson(url, opts = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), opts.timeout || 1800);
   try {
-    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    const res = await proxyFetch(url, { ...opts, signal: ctrl.signal });
     const text = await res.text();
     if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + text.slice(0, 200));
     try { return JSON.parse(text); } catch { return { raw: text }; }
@@ -97,7 +98,7 @@ async function pullOllamaModel(model, opts = {}) {
   if (!name) throw new Error('Model name is required.');
   const base = trim(opts.endpoint) || DEFAULT_OLLAMA;
   const ctrl = opts.signal || new AbortController().signal;
-  const res = await fetch(base + '/api/pull', {
+  const res = await proxyFetch(base + '/api/pull', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
     body: JSON.stringify({ name, stream: true }),
@@ -144,7 +145,7 @@ async function deleteOllamaModel(model, opts = {}) {
   const name = String(model || '').trim();
   if (!name) throw new Error('Model name is required.');
   const base = trim(opts.endpoint) || DEFAULT_OLLAMA;
-  const res = await fetch(base + '/api/delete', {
+  const res = await proxyFetch(base + '/api/delete', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name }),

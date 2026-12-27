@@ -12,6 +12,7 @@ const { TelegramBot, validateToken, detectUserFromToken } = require('./telegram'
 const { CronScheduler } = require('./cron');
 const { CLI_COMMANDS, AGENT_COMMANDS, getHelpText } = require('./commands');
 const log = require('./logger');
+const network = require('./network');
 
 const DASHBOARD_FILE = path.join(__dirname, 'dashboard.html');
 
@@ -43,8 +44,9 @@ class ZuzoServer {
   async start() {
     cfgmod.ensureDirs();
     const cfg = cfgmod.loadConfig();
-    const host = this.opts.host || cfg.host || '127.0.0.1';
-    const port = Number(this.opts.port || cfg.port || 8787);
+    let host = this.opts.host || cfg.host || '0.0.0.0';
+    if (host === 'auto') host = '0.0.0.0';
+    let port = Number(this.opts.port || cfg.port || 8787);
     const token = cfgmod.getServerToken();
     this.bot = new TelegramBot({ token: cfgmod.getTelegramToken() });
     this.cron = new CronScheduler({ getBot: () => this.bot });
@@ -60,21 +62,44 @@ class ZuzoServer {
         else { try { res.end(); } catch {} }
       });
     });
-    await new Promise((resolve, reject) => {
-      this.httpServer.once('error', reject);
-      this.httpServer.listen(port, host, () => resolve());
+    const listen = (p) => new Promise((resolve, reject) => {
+      const onError = (e) => { this.httpServer.removeListener('listening', onListening); reject(e); };
+      const onListening = () => { this.httpServer.removeListener('error', onError); resolve(); };
+      this.httpServer.once('error', onError);
+      this.httpServer.once('listening', onListening);
+      this.httpServer.listen(p, host);
     });
+    try {
+      await listen(port);
+    } catch (e) {
+      if (e && e.code === 'EADDRINUSE' && this.opts.autoPort !== false) {
+        const nextPort = await network.findAvailablePort(port + 1, host, 12);
+        log.warn(`Port ${port} is busy; trying ${nextPort} instead.`);
+        port = nextPort;
+        await listen(port);
+      } else throw e;
+    }
     this.startedAt = Date.now();
-    const localHost = (host === '0.0.0.0' || host === '::') ? '127.0.0.1' : host;
+    const localHost = (host === '0.0.0.0' || host === '::' || host === 'auto') ? '127.0.0.1' : host;
     const localUrl = `http://${localHost}:${port}`;
+    try {
+      this.network = await network.detectNetwork({ port, host, publicUrl: cfg.network && cfg.network.publicUrl, timeoutMs: this.opts.networkTimeout || 1800 });
+    } catch (e) {
+      log.warn('Network detection failed: ' + (e.message || String(e)));
+      this.network = { hostname: '', port, bindHost: host, exposed: host !== '127.0.0.1' && host !== 'localhost', localIps: [], publicIps: [], openIps: [], proxy: { active: false }, localProxies: [], localUrl, lanUrls: [], publicUrls: [], publicUrl: localUrl, recommendedUrl: localUrl };
+    }
     try {
       const localPair = cfgmod.getOrCreateLocalPairingToken();
       this.desktopToken = localPair.token;
       cfgmod.writeDesktopConnectFile(localUrl, localPair.token, cfg.serverName);
+      const remotePair = this.network.exposed ? cfgmod.getOrCreatePairingToken('Desktop') : localPair;
+      this.connectCode = cfgmod.makeConnectCode(this.network.recommendedUrl, remotePair.token, cfg.serverName);
     } catch (e) { log.warn('Could not write desktop connection file: ' + (e.message || String(e))); }
     log.info(`Zuzo Server listening on http://${host}:${port}`);
+    if (this.network && this.network.publicIps && this.network.publicIps.length) log.info('Detected public IP: ' + this.network.publicIps.join(', '));
+    if (this.network && this.network.proxy && this.network.proxy.active) log.info('Proxy detected: ' + (this.network.proxy.https || this.network.proxy.http || this.network.proxy.all));
     if (host !== '127.0.0.1' && host !== 'localhost') log.warn('Server is listening on a non-loopback address. Keep the API token private.');
-    return { host, port, token, url: localUrl };
+    return { host, port, token, url: localUrl, publicUrl: this.network.recommendedUrl, network: this.network, connectCode: this.connectCode || '' };
   }
 
   async stop() {
@@ -151,8 +176,17 @@ class ZuzoServer {
   publicBaseUrl(req) {
     const h = req.headers || {};
     const proto = String(h['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
-    const host = String(h['x-forwarded-host'] || h.host || '').split(',')[0].trim();
-    if (host) return `${proto}://${host}`.replace(/\/+$/, '');
+    const fwdHost = String(h['x-forwarded-host'] || '').split(',')[0].trim();
+    if (fwdHost) return `${proto}://${fwdHost}`.replace(/\/+$/, '');
+    const reqHost = String(h.host || '').split(',')[0].trim();
+    if (reqHost) {
+      let hostname = reqHost;
+      try { hostname = new URL('http://' + reqHost).hostname; } catch {}
+      const loopback = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(hostname);
+      if (loopback && this.network && this.network.exposed && this.network.publicUrl) return String(this.network.publicUrl).replace(/\/+$/, '');
+      return `${proto}://${reqHost}`.replace(/\/+$/, '');
+    }
+    if (this.network && this.network.recommendedUrl) return String(this.network.recommendedUrl).replace(/\/+$/, '');
     const addr = this.httpServer && this.httpServer.address();
     const hostname = addr && addr.address && addr.address !== '0.0.0.0' && addr.address !== '::' ? addr.address : '127.0.0.1';
     return `http://${hostname}:${(addr && addr.port) || 8787}`;
@@ -248,10 +282,22 @@ class ZuzoServer {
         dataDir: cfgmod.HOME,
         activeRuns: this.activeRuns.size,
         pendingApprovals: this.pendingApprovals.size,
+        network: this.network ? {
+          hostname: this.network.hostname, bindHost: this.network.bindHost, exposed: this.network.exposed,
+          localIps: this.network.localIps, publicIps: this.network.publicIps, openIps: this.network.openIps,
+          proxy: this.network.proxy, localProxies: this.network.localProxies,
+          localUrl: this.network.localUrl, lanUrls: this.network.lanUrls, publicUrls: this.network.publicUrls,
+          publicUrl: this.network.publicUrl, recommendedUrl: this.network.recommendedUrl,
+        } : null,
+        connectCode: this.connectCode || '',
       });
       return;
     }
 
+    if (pathname === '/api/network' && method === 'GET') {
+      this.sendJson(res, 200, { ok: true, network: this.network || null, connectCode: this.connectCode || '' });
+      return;
+    }
     if (pathname === '/api/pairing' && method === 'GET') {
       this.sendJson(res, 200, { ok: true, tokens: cfgmod.listPairingTokens() });
       return;

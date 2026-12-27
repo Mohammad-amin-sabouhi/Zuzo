@@ -1,4 +1,5 @@
 'use strict';
+const { proxyFetch } = require('./http');
 
 class ProviderError extends Error {
   constructor(message, status, body) {
@@ -87,7 +88,7 @@ function errorFrom(status, text) {
 async function postJson(provider, url, body, headers, signal) {
   let res;
   try {
-    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+    res = await proxyFetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     const cause = e.cause && (e.cause.code || e.cause.message);
@@ -329,7 +330,7 @@ async function listModels(provider) {
   }
   const headers = provider.kind === 'anthropic' ? anthropicHeaders(provider) : headersFor(provider);
   let res;
-  try { res = await fetch(url, { headers }); }
+  try { res = await proxyFetch(url, { headers }); }
   catch (e) { throw new ProviderError('Could not reach provider: ' + e.message); }
   const text = await res.text();
   if (!res.ok) throw errorFrom(res.status, text);
