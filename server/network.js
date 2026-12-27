@@ -23,6 +23,8 @@ function getInterfaces() {
   return out;
 }
 
+let cachedLocalProxy = '';
+
 function getProxyEnv() {
   const e = process.env;
   const pick = (...keys) => {
@@ -34,7 +36,10 @@ function getProxyEnv() {
   const allProxy = pick('ALL_PROXY', 'all_proxy');
   const noProxy = pick('NO_PROXY', 'no_proxy');
   const active = !!(httpProxy || httpsProxy || allProxy);
-  return { http: httpProxy, https: httpsProxy, all: allProxy, noProxy, active };
+  if (!active && cachedLocalProxy) {
+    return { http: cachedLocalProxy, https: cachedLocalProxy, all: cachedLocalProxy, noProxy: 'localhost,127.0.0.1,::1', active: true, source: 'local' };
+  }
+  return { http: httpProxy, https: httpsProxy, all: allProxy, noProxy, active, source: active ? 'env' : '' };
 }
 
 function proxyForUrl(url, proxy) {
@@ -181,8 +186,11 @@ async function detectNetwork(opts = {}) {
   const timeoutMs = Number(opts.timeoutMs || 1800);
   const interfaces = getInterfaces();
   const localIps = [...new Set(interfaces.filter(i => !i.internal).map(i => i.address))];
-  const proxy = getProxyEnv();
+  const envProxy = getProxyEnv();
   const localProxies = await detectLocalProxies();
+  const dedicated = localProxies.find(p => p.type === 'http' && [7890, 3128, 8118].includes(p.port));
+  cachedLocalProxy = dedicated ? `http://127.0.0.1:${dedicated.port}` : '';
+  const proxy = envProxy.active ? envProxy : getProxyEnv();
   const proxyUrl = proxyForUrl('https://api.ipify.org', proxy);
   const publicIps = opts.skipPublic ? [] : await detectPublicIps({ timeoutMs, proxy: proxyUrl });
   const bindHost = host === 'auto' ? '0.0.0.0' : host;
@@ -238,5 +246,5 @@ function findAvailablePort(startPort, host = '0.0.0.0', maxTries = 12) {
 
 module.exports = {
   getInterfaces, getProxyEnv, proxyForUrl, proxyGetText, fetchText, parseIpText,
-  detectPublicIps, detectLocalProxies, detectNetwork, findAvailablePort, probePort,
+  detectPublicIps, detectLocalProxies, detectNetwork, findAvailablePort, probePort, getDetectedLocalProxy: () => cachedLocalProxy,
 };
