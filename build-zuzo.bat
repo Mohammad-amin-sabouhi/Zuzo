@@ -44,15 +44,15 @@ if errorlevel 1 (
 )
 echo.
 echo Copying EXE files next to the previous versions in dist...
-copy /Y "%OUT%\Zuzo-Setup-1.2.0.exe" "dist\" >nul
+copy /Y "%OUT%\Zuzo-Setup-1.3.0.exe" "dist\" >nul
 if errorlevel 1 (
-  echo [ERROR] Could not copy Zuzo-Setup-1.2.0.exe to dist.
+  echo [ERROR] Could not copy Zuzo-Setup-1.3.0.exe to dist.
   pause
   exit /b 1
 )
-copy /Y "%OUT%\Zuzo-Portable-1.2.0.exe" "dist\" >nul
+copy /Y "%OUT%\Zuzo-Portable-1.3.0.exe" "dist\" >nul
 if errorlevel 1 (
-  echo [ERROR] Could not copy Zuzo-Portable-1.2.0.exe to dist.
+  echo [ERROR] Could not copy Zuzo-Portable-1.3.0.exe to dist.
   pause
   exit /b 1
 )
@@ -60,7 +60,7 @@ echo.
 echo ============================================
 echo   Build finished. New files in dist:
 echo ============================================
-dir /b "dist\Zuzo-*-1.2.0.exe"
+dir /b "dist\Zuzo-*-1.3.0.exe"
 echo.
 echo Opening dist folder...
 start "" explorer "%~dp0dist"
