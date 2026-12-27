@@ -1,8 +1,10 @@
 'use strict';
 
 const CLI_COMMANDS = [
-  { cmd: 'zuzo-server', desc: 'Open the interactive English terminal menu' },
-  { cmd: 'zuzo-server serve', desc: 'Start the API server, web dashboard and Telegram gateway' },
+  { cmd: 'zuzo-server', desc: 'Start the terminal-first agent (also starts the web dashboard; auto-configures a provider if needed)' },
+  { cmd: 'zuzo-server agent', desc: 'Terminal-first agent chat; also starts the web dashboard unless --no-web is passed' },
+  { cmd: 'zuzo-server menu', desc: 'Open the interactive English terminal menu' },
+  { cmd: 'zuzo-server serve', desc: 'Start the API server, web dashboard and Telegram gateway (add --open to launch the browser)' },
   { cmd: 'zuzo-server setup', desc: 'Run the full setup wizard (provider, model, workspace, Telegram, local models)' },
   { cmd: 'zuzo-server setup --auto', desc: 'Non-interactive setup: bind all interfaces, detect public IP/proxy and print a connection code' },
   { cmd: 'zuzo-server network', desc: 'Detect server IPs, public IP, proxy settings and the recommended connection URL' },
@@ -25,6 +27,7 @@ const AGENT_COMMANDS = [
   { cmd: '/new', desc: 'Start a fresh conversation' },
   { cmd: '/reset', desc: 'Same as /new' },
   { cmd: '/status', desc: 'Show provider, model, session and workspace' },
+  { cmd: '/web', desc: 'Show the web dashboard address' },
   { cmd: '/model [provider:model]', desc: 'Show or switch the model' },
   { cmd: '/provider [id]', desc: 'List or switch the provider' },
   { cmd: '/models [provider]', desc: 'List local or provider models' },
@@ -46,7 +49,7 @@ function getHelpText() {
   lines.push('Chat / Telegram commands:');
   for (const c of AGENT_COMMANDS) lines.push(`  ${c.cmd.padEnd(30)} ${c.desc}`);
   lines.push('');
-  lines.push('Tip: run "zuzo-server" with no arguments to open the menu. If the server stops, run "zuzo-server serve" to start it again, or "zuzo-server agent" to enter the agent environment.');
+  lines.push('Tip: run "zuzo-server" with no arguments to enter the terminal-first agent (it also starts the web dashboard). Use "zuzo-server menu" for the menu or "zuzo-server serve" for the web/API gateway only.');
   lines.push('Desktop connection: run "zuzo-server pair" (or open the dashboard → Desktop) and paste the code in Zuzo desktop → Settings → Zuzo Server → Quick connect.');
   lines.push('Network: run "zuzo-server network" to see local/public IPs, proxy settings and the recommended URL; use "--expose" to bind 0.0.0.0 or "--local" for loopback only.');
   return lines.join('\n');

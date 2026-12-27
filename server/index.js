@@ -35,7 +35,7 @@ function printConfig() {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const cmd = (args._[0] || 'menu').toLowerCase();
+  const cmd = (args._[0] || '').toLowerCase();
   if (cmd === 'help' || cmd === '--help' || cmd === '-h' || args.flags.help) {
     console.log(getHelpText());
     return;
@@ -44,12 +44,16 @@ async function main() {
     console.log('Zuzo Server ' + cfgmod.VERSION);
     return;
   }
-  if (cmd === 'menu') {
+  if (cmd === 'menu' || (cmd === '' && args.flags.menu)) {
     await cli.mainMenu();
     return;
   }
+  if (cmd === '') {
+    await cli.agentChat({ withServer: !args.flags['no-web'], host: args.flags.host, port: args.flags.port ? Number(args.flags.port) : undefined });
+    return;
+  }
   if (cmd === 'serve' || cmd === 'start' || cmd === 'gateway') {
-    await cli.serveCommand({ host: args.flags.host, port: args.flags.port ? Number(args.flags.port) : undefined });
+    await cli.serveCommand({ host: args.flags.host, port: args.flags.port ? Number(args.flags.port) : undefined, open: !!args.flags.open });
     return;
   }
   if (cmd === 'setup') {
@@ -82,7 +86,7 @@ async function main() {
     return;
   }
   if (cmd === 'agent' || cmd === 'chat') {
-    await cli.agentChat();
+    await cli.agentChat({ withServer: !args.flags['no-web'], host: args.flags.host, port: args.flags.port ? Number(args.flags.port) : undefined });
     return;
   }
   if (cmd === 'config') {

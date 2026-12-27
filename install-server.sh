@@ -95,4 +95,4 @@ if [ "${ZUZO_MENU:-0}" = "1" ] && [ -t 0 ]; then
   exec "$BIN_DIR/zuzo-server"
 fi
 say 'Starting Zuzo Server…'
-exec "$BIN_DIR/zuzo-server" serve
+exec "$BIN_DIR/zuzo-server" serve --open

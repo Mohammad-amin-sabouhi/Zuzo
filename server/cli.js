@@ -471,11 +471,20 @@ async function networkCommand(opts = {}) {
 }
 
 async function serveCommand(opts = {}) {
-
-
+  const cfg = cfgmod.loadConfig();
+  if (!cfg.providers.length) warn('No provider configured yet. Open the dashboard → Providers or run "zuzo-server setup".');
   const server = new ZuzoServer({ host: opts.host, port: opts.port, exitOnShutdown: true });
   try {
     const infoRes = await server.start();
+    if (opts.open) {
+      try {
+        const { spawn } = require('child_process');
+        const url = infoRes.url + '/';
+        if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { windowsHide: true, stdio: 'ignore', detached: true }).unref();
+        else if (process.platform === 'darwin') spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
+        else spawn('xdg-open', [url], { stdio: 'ignore', detached: true }).unref();
+      } catch {}
+    }
     line('');
     line(C.green + C.bold + '  Zuzo Server is running' + C.reset);
     line(`  Dashboard:  ${C.cyan}${infoRes.url}/${C.reset}`);
@@ -520,20 +529,101 @@ async function serveCommand(opts = {}) {
   }
 }
 
-async function agentChat() {
+const ENV_PROVIDER_KEYS = [
+  ['openai', 'OPENAI_API_KEY'],
+  ['openrouter', 'OPENROUTER_API_KEY'],
+  ['anthropic', 'ANTHROPIC_API_KEY'],
+  ['gemini', 'GEMINI_API_KEY'],
+  ['gemini', 'GOOGLE_API_KEY'],
+  ['deepseek', 'DEEPSEEK_API_KEY'],
+  ['groq', 'GROQ_API_KEY'],
+  ['mistral', 'MISTRAL_API_KEY'],
+  ['xai', 'XAI_API_KEY'],
+  ['together', 'TOGETHER_API_KEY'],
+  ['fireworks', 'FIREWORKS_API_KEY'],
+  ['perplexity', 'PERPLEXITY_API_KEY'],
+];
+
+async function ensureProvider() {
   const cfg = cfgmod.loadConfig();
+  if (cfg.defaultProvider && cfg.providers.some(p => p.id === cfg.defaultProvider)) {
+    const p = cfg.providers.find(x => x.id === cfg.defaultProvider);
+    if (!cfg.defaultModel && p.model) cfgmod.setDefault(p.id, p.model);
+    return true;
+  }
+  if (cfg.providers.length) {
+    const p = cfg.providers[0];
+    cfgmod.setDefault(p.id, p.model || cfg.defaultModel || '');
+    ok(`Using provider ${p.id}${p.model ? ' : ' + p.model : ''}.`);
+    return true;
+  }
+  for (const [id, envName] of ENV_PROVIDER_KEYS) {
+    const key = String(process.env[envName] || '').trim();
+    if (!key) continue;
+    const preset = cfgmod.PROVIDER_PRESETS.find(x => x.id === id);
+    if (!preset) continue;
+    try {
+      const saved = cfgmod.upsertProvider({ id, name: preset.name, kind: preset.kind, baseUrl: preset.baseUrl, model: preset.defaultModel, apiKey: key });
+      cfgmod.setDefault(saved.id, preset.defaultModel);
+      ok(`Configured ${preset.name} from ${envName}.`);
+      return true;
+    } catch (e) { warn(`Could not configure ${id} from ${envName}: ${e.message}`); }
+  }
+  try {
+    const d = await localmodels.detect({ ollamaUrl: cfg.local.ollamaUrl, lmStudioUrl: cfg.local.lmStudioUrl });
+    const oll = d.providers.find(p => p.id === 'ollama' && p.running && p.models && p.models.length);
+    if (oll) {
+      const model = oll.models[0].id;
+      const saved = cfgmod.upsertProvider({ id: 'ollama', name: 'Ollama (local)', kind: 'openai', baseUrl: cfg.local.ollamaUrl.replace(/\/+$/, '') + '/v1', model, apiKey: '' });
+      cfgmod.setDefault(saved.id, model);
+      ok(`Configured local Ollama with model ${model}.`);
+      return true;
+    }
+  } catch {}
+  warn('No provider configured yet.');
+  info('Add one now (or set OPENAI_API_KEY / OPENROUTER_API_KEY / ANTHROPIC_API_KEY and run again).');
+  if (!process.stdin.isTTY) {
+    info('Run "zuzo-server setup" or "zuzo-server providers" to add a provider, then run "zuzo-server agent" again.');
+    return false;
+  }
+  const saved = await addProviderWizard();
+  if (saved) return true;
+  info('Run "zuzo-server setup" or "zuzo-server providers" to add a provider, then run "zuzo-server agent" again.');
+  return false;
+}
+
+async function agentChat(opts = {}) {
+  const cfg = cfgmod.loadConfig();
+  if (!(await ensureProvider())) return;
   let provider;
   try { provider = cfgmod.resolveProvider(cfg.defaultProvider, cfg.defaultModel); }
   catch (e) { err('No provider configured. Run setup first.'); info(e.message); return; }
+  let webServer = null;
+  let webUrl = '';
+  if (opts.withServer !== false) {
+    try {
+      webServer = new ZuzoServer({ host: opts.host, port: opts.port, exitOnShutdown: false });
+      const infoRes = await webServer.start();
+      webUrl = infoRes.url;
+      ok(`Web dashboard: ${infoRes.url}/`);
+      if (infoRes.publicUrl && infoRes.publicUrl !== infoRes.url) info(`Public: ${infoRes.publicUrl}/`);
+      info('The dashboard stays available while you chat here. Use /web to show the address.');
+    } catch (e) {
+      warn('Web dashboard could not start: ' + (e.message || String(e)));
+      webServer = null;
+    }
+  }
   title(`Agent chat — ${provider.id} : ${provider.model}`);
   info('Type /help for commands, /exit to leave. Ctrl+C stops the current run.');
   let session = sessions.createSession({ title: 'Terminal chat', platform: 'cli', provider: provider.id, model: provider.model, workspace: cfg.workspace });
   let currentProvider = provider;
+  try {
   while (true) {
     const input = await ask(C.cyan + 'You' + C.reset);
     if (!input) continue;
     if (input === '/exit' || input === '/quit') break;
     if (input === '/help') { line(getHelpText()); continue; }
+    if (input === '/web') { line(webUrl ? `Dashboard: ${webUrl}/` : 'Web dashboard is not running. Start it with "zuzo-server serve".'); continue; }
     if (input === '/new' || input === '/reset') { session = sessions.createSession({ title: 'Terminal chat', platform: 'cli', provider: currentProvider.id, model: currentProvider.model, workspace: cfg.workspace }); ok('New session: ' + session.id); continue; }
     if (input === '/status') { line(`Provider: ${currentProvider.id} : ${currentProvider.model}\nSession: ${session.id} (${session.messages.length} messages)\nWorkspace: ${session.workspace || cfg.workspace}`); continue; }
     if (input.startsWith('/model')) {
@@ -592,6 +682,10 @@ async function agentChat() {
     } finally {
       process.removeListener('SIGINT', onSig);
     }
+  }
+  } finally {
+    closeRl();
+    if (webServer) { try { await webServer.stop(); } catch {} }
   }
 }
 
@@ -757,7 +851,7 @@ async function mainMenu() {
 }
 
 module.exports = {
-  banner, mainMenu, serveCommand, setupWizard, providersMenu, addProviderWizard,
+  banner, mainMenu, serveCommand, setupWizard, providersMenu, addProviderWizard, ensureProvider,
   modelsMenu, telegramMenu, telegramWizard, agentChat, configMenu, doctor,
   statusCommand, printProviders, pairCommand, setupAuto, networkCommand, ask, askYesNo, closeRl,
 };

@@ -148,6 +148,7 @@
     s.mouse.kind = s.mouse.kind === 'openai-compat' ? 'openai-compat' : 'ollama';
     s.mouse.providerName = safeStr(s.mouse.providerName, 100);
     s.mouse.model = safeStr(s.mouse.model, 200);
+    s.mouse.apiKey = safeStr(s.mouse.apiKey, 2000);
     s.mouse.task = safeStr(s.mouse.task, 8000);
     s.mouse.chat = safeConv(s.mouse.chat);
     s.sidePanel = Object.assign({ open: false, tab: 'files' }, raw.sidePanel || {});
@@ -209,7 +210,10 @@
     if (!S) return;
     try {
       const ls = { ...S, chats: S.chats.filter(c => !c.priv) };
-      if (HASZ) ls.providers = (S.providers || []).map(p => ({ ...p, apiKey: '' }));
+      if (HASZ) {
+        ls.providers = (S.providers || []).map(p => ({ ...p, apiKey: '' }));
+        if (ls.mouse) ls.mouse = { ...ls.mouse, apiKey: '' };
+      }
       localStorage.setItem(LS_KEY, JSON.stringify(ls));
     } catch (e) {}
     if (!HASZ) return;

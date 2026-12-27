@@ -681,7 +681,15 @@
           paintStatus(st);
           const cm = q('#zz-srv-cmds'); if (cm && cmds && cmds.help) cm.textContent = cmds.help;
           setMsg('');
-        } catch (e) { setMsg(L('خطا در دریافت وضعیت: ','Could not load status: ') + (e.message || String(e)), true); }
+        } catch (e) {
+          const msg = e.message || String(e);
+          if (/ECONNREFUSED|fetch failed|Could not reach|ENOTFOUND|ETIMEDOUT|socket hang up/i.test(msg)) {
+            S.server.connected = false; save();
+            const stEl = q('#zz-srv-status'); if (stEl) stEl.textContent = L('سرور در دسترس نیست','Server is not reachable');
+            const bd = q('#zz-srv-badge'); if (bd) { bd.textContent = L('قطع','Disconnected'); bd.classList.remove('ok'); }
+            setMsg(L('سرور در دسترس نیست. مطمئن شو Zuzo Server روشن است.','Server is not reachable. Make sure Zuzo Server is running.'), true);
+          } else setMsg(L('خطا در دریافت وضعیت: ','Could not load status: ') + msg, true);
+        }
       };
       const testB = q('#zz-srv-test');
       if (testB) testB.onclick = async () => {
@@ -900,13 +908,13 @@
         } catch (e) {}
       };
       fill(); const rf = q('#zz-about-refresh'); if (rf) rf.onclick = fill;
-      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۰.۰</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
-        <p>• ایجنت کامل با ابزارهای فایل، شل، جستجو، واکشی وب و حافظه</p>
-        <p>• حالت‌های Auto / Fast / Expert / Build</p>
-        <p>• پرووایدرهای سفارشی سازگار با OpenAI (لوکال و ابری) با تست اتصال و دریافت لیست مدل‌ها</p>
-        <p>• تأیید دستور قبل از اجرا روی ویندوز</p>
-        <p>• پیوست فایل و تصویر با درگ‌ودراپ و کلیپ‌بورد</p>
-        <p>• کتابخانه واقعی فایل‌ها، پروژه‌ها با ورک‌اسپیس، اسکیل‌ها، حافظه و پشتیبان‌گیری</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
+      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۲</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
+        <p>• منوهای شیشه‌ای تازه با بلور قوی، ته‌رنگ سبز/آبی و انیمیشن پله‌ای</p>
+        <p>• ثبت کلید API برای Mouse و Live با ذخیره امن و پشتیبانی از OpenAI، OpenRouter، Groq و DeepSeek</p>
+        <p>• ایجنت سرور ترمینال‌اول مثل Hermes؛ داشبورد وب هم‌زمان با چت ترمینال بالا می‌آید</p>
+        <p>• تشخیص خودکار پرووایدر از متغیرهای محیطی یا Ollama لوکال و اتصال سریع‌تر</p>
+        <p>• رفع نمایش وضعیت اتصال سرور، خوانایی حالت خالی Mouse و باز شدن هم‌زمان منوها</p>
+        <p>• نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
     }
     try { if (window.__zzAfterSettings) window.__zzAfterSettings(focusSection, body); } catch (e) { console.error('settings hook', e); }
   }

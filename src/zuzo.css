@@ -727,9 +727,10 @@ body.zz-no-voice #home-mic,body.zz-no-voice #chat-mic{opacity:.4}
 .zz-mch-model svg{width:15px;height:15px}
 .zz-mch-scroll{flex:1;min-height:0;overflow-y:auto;padding:6px 0 14px}
 .zz-mch-stream{display:flex;flex-direction:column;gap:16px;padding:8px 4px;min-height:100%;justify-content:flex-end}
-.zz-mch-empty{margin:auto;text-align:center;color:var(--text-3);padding:6vh 20px;display:flex;flex-direction:column;gap:8px}
-.zz-mch-empty .t{font-size:13.5px;color:var(--text-2);line-height:1.8}
-.zz-mch-empty .d{font-size:12px;line-height:1.8}
+.zz-mch-empty{margin:auto;text-align:center;color:var(--text-3);padding:22px 26px;display:flex;flex-direction:column;gap:8px;max-width:540px;border-radius:22px;border:1px solid color-mix(in srgb,var(--text) 12%,transparent);background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 55%),color-mix(in srgb,var(--bg) 58%,transparent);-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 26px 64px -32px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.14)}
+html[data-theme="light"] .zz-mch-empty{background:linear-gradient(150deg,rgba(255,255,255,.86),rgba(255,255,255,.58)),color-mix(in srgb,#fff 50%,transparent);border-color:rgba(15,20,25,.1);box-shadow:0 24px 56px -30px rgba(15,20,25,.28),inset 0 1px 0 rgba(255,255,255,.9)}
+.zz-mch-empty .t{font-size:13.5px;color:var(--text);line-height:1.8}
+.zz-mch-empty .d{font-size:12px;line-height:1.8;color:var(--text-2)}
 .zz-mch-stream .msg .bub{white-space:pre-wrap}
 .zz-mch-stream .msg.grok .body{flex:0 1 auto;max-width:min(86%,640px)}
 .zz-mch-stream .msg.grok .bub{background:var(--bg-fill);border:1px solid var(--border-soft);padding:9px 14px;border-radius:18px 4px 18px 18px;font-size:13.5px;line-height:1.8;width:fit-content}
@@ -988,6 +989,11 @@ html[dir=rtl] .zz-proj-act svg:last-child{transform:scaleX(-1)}
 .zm-custom-row .inp{flex:1 1 200px;min-width:160px;height:34px;min-height:34px;padding:6px 10px;font-size:12px}
 .zm-custom-row .sel{height:34px;min-height:34px;padding:4px 8px;font-size:12px}
 .zm-custom-row .btn{height:34px;font-size:12px;padding:0 12px}
+.zm-custom-presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.zm-custom-presets .btn{height:28px;font-size:11.5px;padding:0 10px}
+.zm-custom-keyrow{margin-top:6px}
+.zm-custom-keyrow .inp{flex:1 1 220px}
+.zz-mch-key{width:34px;height:34px;flex:0 0 auto}
 .zm-pull-cancel{height:28px;font-size:11px;padding:0 9px;color:var(--text-2)}
 
 /* ---------- misc message polish ---------- */
@@ -1572,45 +1578,72 @@ html[data-bg-fluted="1"] #zz-fluted{opacity:.7!important}
    ROUND 6 — floating glass menus
 ============================================================ */
 .menu,.zz-pm-menu,.zz-ws-menu,.zz-more-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu,#menu-model,#menu-generic,.zm-pop{
-  -webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(1.12)!important;
-  backdrop-filter:blur(34px) saturate(1.9) brightness(1.12)!important;
+  -webkit-backdrop-filter:blur(52px) saturate(2.35) brightness(1.14)!important;
+  backdrop-filter:blur(52px) saturate(2.35) brightness(1.14)!important;
   background:
-    linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 44%,rgba(255,255,255,0) 76%),
-    color-mix(in srgb,var(--menu-bg) 48%,transparent)!important;
-  border:1px solid color-mix(in srgb,var(--text) 22%,transparent)!important;
-  border-radius:18px!important;
+    radial-gradient(120% 100% at 0% 0%,rgba(126,255,196,.26),rgba(126,255,196,0) 56%),
+    radial-gradient(110% 90% at 100% 0%,rgba(120,196,255,.24),rgba(120,196,255,0) 60%),
+    radial-gradient(90% 80% at 50% 120%,rgba(160,140,255,.16),rgba(160,140,255,0) 70%),
+    linear-gradient(180deg,rgba(8,10,14,.30),rgba(8,10,14,.12)),
+    linear-gradient(150deg,rgba(255,255,255,.26),rgba(255,255,255,.08) 42%,rgba(255,255,255,.02) 78%),
+    color-mix(in srgb,var(--menu-bg) 34%,transparent)!important;
+  border:1px solid rgba(255,255,255,.32)!important;
+  border-radius:22px!important;
   box-shadow:
-    0 34px 86px -18px rgba(0,0,0,.74),
-    0 12px 34px -14px rgba(0,0,0,.52),
-    inset 0 1px 0 rgba(255,255,255,.24),
-    inset 0 0 0 1px rgba(255,255,255,.05)!important;
+    0 36px 96px -22px rgba(0,0,0,.78),
+    0 14px 38px -16px rgba(0,0,0,.55),
+    0 0 0 1px rgba(255,255,255,.05),
+    0 0 60px -22px rgba(72,220,160,.48),
+    inset 0 1px 0 rgba(255,255,255,.36),
+    inset 0 -1px 0 rgba(0,0,0,.18)!important;
   transform-origin:top center;
+  isolation:isolate;
 }
 html[data-theme="light"] .menu,html[data-theme="light"] .zz-pm-menu,html[data-theme="light"] .zz-ws-menu,html[data-theme="light"] .zz-more-menu,html[data-theme="light"] .zz-ct-menu,html[data-theme="light"] .zz-lm-menu,html[data-theme="light"] .zz-proj-menu,html[data-theme="light"] #menu-model,html[data-theme="light"] #menu-generic,html[data-theme="light"] .zm-pop{
   background:
-    linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,255,255,.58) 46%,rgba(255,255,255,.44) 100%),
-    color-mix(in srgb,#fff 58%,transparent)!important;
-  border-color:rgba(15,20,25,.14)!important;
+    radial-gradient(120% 100% at 0% 0%,rgba(126,255,196,.34),rgba(126,255,196,0) 58%),
+    radial-gradient(110% 90% at 100% 0%,rgba(120,196,255,.30),rgba(120,196,255,0) 62%),
+    linear-gradient(150deg,rgba(255,255,255,.90),rgba(255,255,255,.62) 46%,rgba(255,255,255,.46) 100%),
+    color-mix(in srgb,#fff 44%,transparent)!important;
+  border-color:rgba(255,255,255,.72)!important;
   box-shadow:
-    0 32px 76px -18px rgba(15,20,25,.3),
-    0 10px 28px -14px rgba(15,20,25,.2),
-    inset 0 1px 0 rgba(255,255,255,.92),
-    inset 0 0 0 1px rgba(255,255,255,.35)!important;
+    0 34px 84px -20px rgba(15,20,25,.32),
+    0 12px 32px -16px rgba(15,20,25,.22),
+    0 0 36px -18px rgba(60,190,140,.28),
+    inset 0 1px 0 rgba(255,255,255,.96),
+    inset 0 -1px 0 rgba(15,20,25,.06)!important;
 }
-.menu.open,.zm-pop.open{animation:zzGlassMenuIn .18s cubic-bezier(.2,.8,.2,1)}
-@keyframes zzGlassMenuIn{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
-.menu .mi,.model-it,.zz-ct-item,.zz-pm-item,.zz-pm-row,.zz-ws-act,.zz-ws-proj{border-radius:11px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .menu,.zz-pm-menu,.zz-ws-menu,.zz-more-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu,#menu-model,#menu-generic,.zm-pop{background:color-mix(in srgb,var(--menu-bg) 94%,transparent)!important}
+}
+.menu.open,.zm-pop.open{animation:zzGlassMenuIn .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes zzGlassMenuIn{from{opacity:0;transform:translateY(-10px) scale(.95);filter:blur(6px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+.menu.open > *,.zm-pop.open > *{animation:zzGlassItemIn .3s cubic-bezier(.2,.8,.2,1) both}
+.menu.open > *:nth-child(1),.zm-pop.open > *:nth-child(1){animation-delay:.02s}
+.menu.open > *:nth-child(2),.zm-pop.open > *:nth-child(2){animation-delay:.05s}
+.menu.open > *:nth-child(3),.zm-pop.open > *:nth-child(3){animation-delay:.08s}
+.menu.open > *:nth-child(4),.zm-pop.open > *:nth-child(4){animation-delay:.11s}
+.menu.open > *:nth-child(5),.zm-pop.open > *:nth-child(5){animation-delay:.14s}
+.menu.open > *:nth-child(6),.zm-pop.open > *:nth-child(6){animation-delay:.17s}
+.menu.open > *:nth-child(7),.zm-pop.open > *:nth-child(7){animation-delay:.2s}
+.menu.open > *:nth-child(8),.zm-pop.open > *:nth-child(8){animation-delay:.23s}
+@keyframes zzGlassItemIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.menu .mi,.model-it,.zz-ct-item,.zz-pm-item,.zz-pm-row,.zz-ws-act,.zz-ws-proj{border-radius:12px;transition:background .18s ease,box-shadow .18s ease,transform .18s ease}
 .menu .mi:hover,.model-it:hover,.zz-ct-item:hover,.zz-pm-item:hover,.zz-pm-row:hover,.zz-ws-act:hover,.zz-ws-proj:hover{
-  background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 22%,transparent),transparent 86%),color-mix(in srgb,var(--text) 9%,transparent)!important;
-  box-shadow:inset 2px 0 0 var(--blue),0 6px 16px -10px rgba(0,0,0,.45);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 24%,transparent),color-mix(in srgb,var(--blue) 6%,transparent) 58%,transparent 92%),color-mix(in srgb,var(--text) 8%,transparent)!important;
+  box-shadow:inset 2px 0 0 var(--blue),0 8px 20px -12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);
+  transform:translateY(-1px);
 }
-.menu .sep{background:color-mix(in srgb,var(--text) 12%,transparent)!important}
-.menu .hd{color:color-mix(in srgb,var(--text-2) 82%,transparent)}
-.zz-more-menu,.zz-ws-menu,.zz-pm-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu{padding:8px}
+.menu .sep{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--text) 14%,transparent) 18%,color-mix(in srgb,var(--text) 14%,transparent) 82%,transparent)!important}
+.menu .hd{color:color-mix(in srgb,var(--text) 72%,transparent);letter-spacing:.02em}
+.menu .zz-pm-item,.menu .zz-pm-row,.menu .mi,.menu .model-it{color:var(--text)}
+.menu .zz-pm-item-t small,.menu .zz-pm-row-s,.menu .zz-pm-modes-t,.menu .zz-pm-hd,.menu .zz-pm-ws-l{color:color-mix(in srgb,var(--text) 68%,transparent)}
+.menu .zz-pm-item-ic,.menu .zz-pm-row-ic{color:color-mix(in srgb,var(--text) 82%,transparent)}
+.zz-more-menu,.zz-ws-menu,.zz-pm-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu{padding:10px}
 .zz-srv-quick{background:linear-gradient(135deg,color-mix(in srgb,var(--blue) 12%,transparent),transparent 62%),color-mix(in srgb,var(--bg-fill) 70%,transparent)!important;border:1px solid color-mix(in srgb,var(--blue) 24%,var(--border-soft))!important;border-radius:14px;padding:12px 14px!important;margin-bottom:6px}
 .zz-srv-quick .n{font-weight:800}
 .zz-srv-quick .zz-inp-row{margin-top:8px}
-@media(prefers-reduced-motion:reduce){.menu.open,.zm-pop.open{animation:none}}
+@media(prefers-reduced-motion:reduce){.menu.open,.zm-pop.open,.menu.open > *,.zm-pop.open > *{animation:none}}
 
 /* ============================================================
    ROUND 7 — topbar light, glass sidebar accordion, avatar ring fix

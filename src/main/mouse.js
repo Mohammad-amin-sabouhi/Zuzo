@@ -219,8 +219,10 @@ function normalizeCfg(opts) {
   if (!/^https?:\/\/[^\s"']+$/i.test(endpoint)) throw new Error('BAD_ENDPOINT');
   const model = String(opts.model || '').trim();
   if (!/^[A-Za-z0-9._:/-]+$/.test(model)) throw new Error('BAD_MODEL');
+  const apiKey = String(opts.apiKey || '').trim();
+  if (apiKey && (/[\r\n]/.test(apiKey) || apiKey.length > 512)) throw new Error('BAD_API_KEY');
   const accent = /^#[0-9a-f]{6}$/i.test(opts.accent || '') ? opts.accent : '#1d9bf0';
-  return { kind, endpoint, model, accent };
+  return { kind, endpoint, model, accent, apiKey: kind === 'openai-compat' ? apiKey : '' };
 }
 
 function writeConfig(cfg, skin) {
@@ -231,6 +233,7 @@ function writeConfig(cfg, skin) {
     `kind = ${tomlStr(cfg.kind)}`,
     `endpoint = ${tomlStr(cfg.endpoint)}`,
     `model = ${tomlStr(cfg.model)}`,
+    ...(cfg.apiKey ? ['credential_name = "zuzo-mouse"'] : []),
     '',
     '[routing]',
     'speech = "disabled"',
@@ -253,16 +256,17 @@ function writeConfig(cfg, skin) {
 }
 
 /* ---------- deskdive CLI helpers ---------- */
-function runCli(args, timeoutMs = 8000) {
+function runCli(args, timeoutMs = 8000, input = null) {
   return new Promise((resolve) => {
     const exe = enginePath();
     if (!engineExists()) { resolve({ code: -1, out: '', err: 'NO_ENGINE' }); return; }
     let child;
-    try { child = spawn(exe, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    try { child = spawn(exe, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); }
     catch (e) { resolve({ code: -1, out: '', err: e.message || String(e) }); return; }
     let out = '', err = '', done = false;
     const finish = (r) => { if (done) return; done = true; clearTimeout(timer); resolve(r); };
     const timer = setTimeout(() => { try { child.kill(); } catch {} finish({ code: -2, out, err: err || 'timeout' }); }, timeoutMs);
+    try { child.stdin.on('error', () => {}); if (input != null) child.stdin.write(String(input)); child.stdin.end(); } catch {}
     child.stdout.on('data', (c) => { out += c; });
     child.stderr.on('data', (c) => { err += c; });
     child.on('error', (e) => finish({ code: -1, out, err: e.message || String(e) }));
@@ -486,12 +490,12 @@ async function start(opts = {}) {
   let cfg;
   try {
     cfg = normalizeCfg({
-      kind: opts.kind, endpoint: opts.endpoint, model: opts.model, accent: opts.accent,
+      kind: opts.kind, endpoint: opts.endpoint, model: opts.model, accent: opts.accent, apiKey: opts.apiKey,
     });
   } catch (e) { return Object.assign(buildStatus(), { ok: false, error: 'bad_config', detail: e.message || String(e) }); }
   if (!engineExists()) return Object.assign(buildStatus(), { ok: false, error: 'no_engine' });
   if (M.running) {
-    const same = M.cfg && M.cfg.kind === cfg.kind && M.cfg.endpoint === cfg.endpoint && M.cfg.model === cfg.model && M.cfg.accent === cfg.accent;
+    const same = M.cfg && M.cfg.kind === cfg.kind && M.cfg.endpoint === cfg.endpoint && M.cfg.model === cfg.model && M.cfg.accent === cfg.accent && M.cfg.apiKey === cfg.apiKey;
     if (same) return buildStatus();
     await stopDaemonOnly();
   }
@@ -503,6 +507,13 @@ async function start(opts = {}) {
   try {
     try { fs.mkdirSync(dataDir, { recursive: true }); } catch {}
     const skinOk = await ensureSkin(cfg.accent);
+    if (cfg.apiKey) {
+      const cr = await runCli(['--json', 'credential', 'set', 'zuzo-mouse', '--stdin'], 8000, cfg.apiKey);
+      if (cr.code !== 0) {
+        M.starting = false; M.phase = 'error'; M.errorMsg = 'credential_failed'; publish(true);
+        return Object.assign(buildStatus(), { ok: false, error: 'credential_failed', detail: (cr.err || cr.out || '').slice(0, 200) });
+      }
+    }
     await writeConfig(cfg, skinOk);
     // stop a stale daemon from an earlier run
     await runCli(['--json', 'daemon', 'stop'], 5000);

@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 
 const HOME = os.homedir();
 const OLLAMA_URL = 'http://127.0.0.1:11434';
-const VISION_RE = /(vl|vision|llava|moondream|minicpm-v|gemma3|pixtral|internvl|bakllava|glm-4v|llama4|phi-?4.*multimodal)/i;
+const VISION_RE = /(vl|vision|llava|moondream|minicpm-v|gemma3|pixtral|internvl|bakllava|glm-4v|llama4|phi-?4.*multimodal|gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-5|o[34]|claude|gemini)/i;
 
 const CANDIDATES = [
   { id: 'ollama', name: 'Ollama', kind: 'ollama', url: OLLAMA_URL },
@@ -136,7 +136,8 @@ async function probe(cand) {
     return { running: true, version: ver && ver.version ? String(ver.version) : '', models: models.filter(m => m.id) };
   }
   const base = cand.url.replace(/\/+$/, '');
-  const j = await httpJson(base + '/models', { timeout: 1200 });
+  const headers = cand.apiKey ? { Authorization: 'Bearer ' + cand.apiKey } : {};
+  const j = await httpJson(base + '/models', { timeout: 1200, headers });
   const list = Array.isArray(j.data) ? j.data.slice(0, 200) : [];
   const models = list.map((m) => {
     const id = String(m.id || '');
@@ -168,8 +169,9 @@ async function startOllamaServer() {
 }
 
 async function detect(opts = {}) {
-  const custom = opts.endpoint && opts.kind ? { id: 'custom', name: 'Custom', kind: opts.kind, url: String(opts.endpoint).replace(/\/+$/, '') } : null;
-  const list = CANDIDATES.slice();
+  const apiKey = String(opts.apiKey || '').trim();
+  const custom = opts.endpoint && opts.kind ? { id: 'custom', name: 'Custom', kind: opts.kind, url: String(opts.endpoint).replace(/\/+$/, ''), apiKey } : null;
+  const list = CANDIDATES.map(c => (custom && c.url === custom.url && apiKey ? Object.assign({}, c, { apiKey }) : c));
   if (custom && !list.some(c => c.url === custom.url)) list.unshift(custom);
 
   const probeAll = async () => Promise.all(list.map(async (c) => {

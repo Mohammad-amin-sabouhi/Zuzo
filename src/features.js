@@ -550,7 +550,7 @@
       <div class="pc-acts">
         ${lp ? `<button class="sb-icon" id="zz-live-edit" title="${t('ویرایش', 'Edit')}" style="width:32px;height:32px">${IC.pencil}</button>
                 <button class="sb-icon" id="zz-live-del" title="${t('حذف', 'Delete')}" style="width:32px;height:32px;color:var(--danger)">${IC.trash}</button>`
-              : `<button class="btn primary" id="zz-live-add">${IC.plus}<span>${t('افزودن Live', 'Add Live')}</span></button>`}
+              : `<button class="btn primary" id="zz-live-add">${IC.plus}<span>${t('ثبت کلید API', 'Set API key')}</span></button>`}
       </div>
     </div>`;
   };
@@ -559,20 +559,23 @@
     const d = Object.assign({ name: 'Live', baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini', sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', systemPrompt: '', live: true }, editP ? JSON.parse(JSON.stringify(editP)) : {});
     const voices = Array.from(new Set([d.voice || 'alloy', ...VOICES]));
     openModal(`
-      <div class="m-hd"><h3>${editP ? t('ویرایش پرووایدر Live', 'Edit Live provider') : t('پرووایدر صوتی Live', 'Live voice provider')}</h3><button class="sb-icon" id="lvp-x" style="width:30px;height:30px">${IC.x}</button></div>
+      <div class="m-hd"><h3>${editP ? t('ویرایش پرووایدر Live', 'Edit Live provider') : t('ثبت کلید API برای Live', 'Set API key for Live')}</h3><button class="sb-icon" id="lvp-x" style="width:30px;height:30px">${IC.x}</button></div>
       <div class="m-bd">
-        <p style="margin-bottom:4px">${t('Live کلید API اختصاصی خودش را دارد و جدا از مدل‌های چت ثبت می‌شود. سرویس باید سازگار با OpenAI باشد (چت + تبدیل گفتار به متن + تبدیل متن به گفتار).', 'Live has its own dedicated API key and is registered separately from chat models. The service must be OpenAI-compatible (chat + speech-to-text + text-to-speech).')}</p>
+        <p style="margin-bottom:4px">${t('کلید API را وارد کن؛ Live برای گفتگوی صوتی از همین کلید استفاده می‌کند و جدا از مدل‌های چت ذخیره می‌شود. سرویس باید سازگار با OpenAI باشد (چت + تبدیل گفتار به متن + تبدیل متن به گفتار).', 'Enter your API key; Live uses it for voice chat and stores it separately from chat models. The service must be OpenAI-compatible (chat + speech-to-text + text-to-speech).')}</p>
+        <label class="fld">${t('سرویس', 'Provider')}</label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+          <button type="button" class="btn ghost" data-lvp-url="https://api.openai.com/v1" data-lvp-model="gpt-4o-mini" style="height:28px;font-size:11.5px">OpenAI</button>
+          <button type="button" class="btn ghost" data-lvp-url="https://openrouter.ai/api/v1" data-lvp-model="openai/gpt-4o-mini" style="height:28px;font-size:11.5px">OpenRouter</button>
+          <button type="button" class="btn ghost" data-lvp-url="https://api.groq.com/openai/v1" data-lvp-model="llama-3.3-70b-versatile" style="height:28px;font-size:11.5px">Groq</button>
+          <button type="button" class="btn ghost" data-lvp-url="https://api.deepseek.com/v1" data-lvp-model="deepseek-chat" style="height:28px;font-size:11.5px">DeepSeek</button>
+          <button type="button" class="btn ghost" data-lvp-url="http://localhost:8000/v1" data-lvp-model="llama3.2" style="height:28px;font-size:11.5px">Local (8000)</button>
+        </div>
+        <label class="fld">${t('کلید API', 'API key')}</label>
+        <div class="cred-box"><input class="inp mono-inp" id="lvp-key" dir="ltr" type="password" value="${esc(d.apiKey)}" placeholder="sk-..." autocomplete="off"><button type="button" class="eye" id="lvp-eye">${IC.eye}</button></div>
+        <label class="fld">Base URL</label>
+        <input class="inp mono-inp" id="lvp-url" dir="ltr" value="${esc(d.baseUrl)}" placeholder="https://api.openai.com/v1">
         <label class="fld">${t('نام', 'Name')}</label>
         <input class="inp" id="lvp-name" dir="auto" value="${esc(d.name)}" placeholder="Live">
-        <label class="fld">Base URL</label>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
-          <button type="button" class="btn ghost" data-lvp-url="https://api.openai.com/v1" style="height:28px;font-size:11.5px">OpenAI</button>
-          <button type="button" class="btn ghost" data-lvp-url="https://openrouter.ai/api/v1" style="height:28px;font-size:11.5px">OpenRouter</button>
-          <button type="button" class="btn ghost" data-lvp-url="http://localhost:8000/v1" style="height:28px;font-size:11.5px">Local (8000)</button>
-        </div>
-        <input class="inp mono-inp" id="lvp-url" dir="ltr" value="${esc(d.baseUrl)}" placeholder="https://api.openai.com/v1">
-        <label class="fld">${t('کلید API اختصاصی Live', 'Dedicated Live API key')}</label>
-        <div class="cred-box"><input class="inp mono-inp" id="lvp-key" dir="ltr" type="password" value="${esc(d.apiKey)}" placeholder="sk-..." autocomplete="off"><button type="button" class="eye" id="lvp-eye">${IC.eye}</button></div>
         <label class="fld">${t('مدل گفتگو', 'Chat model')}</label>
         <input class="inp mono-inp" id="lvp-model" dir="ltr" value="${esc(d.model)}" placeholder="gpt-4o-mini">
         <div class="zz-live-grid2">
@@ -592,7 +595,11 @@
       const status = x => { const el = $('#lvp-status', m); if (el) el.textContent = x || ''; };
       $('#lvp-x', m).onclick = closeModal;
       $('#lvp-eye', m).onclick = () => { const k = $('#lvp-key', m); k.type = k.type === 'password' ? 'text' : 'password'; };
-      $$('[data-lvp-url]', m).forEach(b => b.onclick = () => { $('#lvp-url', m).value = b.dataset.lvpUrl; });
+      $$('[data-lvp-url]', m).forEach(b => b.onclick = () => {
+        $('#lvp-url', m).value = b.dataset.lvpUrl;
+        if (b.dataset.lvpModel) $('#lvp-model', m).value = b.dataset.lvpModel;
+        const k = $('#lvp-key', m); if (k) k.focus();
+      });
       const collect = () => ({
         name: $('#lvp-name', m).value.trim() || 'Live', baseUrl: $('#lvp-url', m).value.trim(), apiKey: $('#lvp-key', m).value.trim(),
         model: $('#lvp-model', m).value.trim(), sttModel: $('#lvp-stt', m).value.trim() || 'whisper-1', ttsModel: $('#lvp-tts', m).value.trim() || 'tts-1',
@@ -703,7 +710,7 @@
           <input id="lv-text" dir="auto" placeholder="${t('یا اینجا تایپ کن...', 'Or type here...')}">
           <button type="submit" class="zz-live-send" title="${t('ارسال', 'Send')}">${IC.send}</button>
         </form>
-        ${!lp ? `<div class="zz-live-warn">${t('برای شروع، API را از بخش تنظیمات ← چت و مدل‌ها تنظیم کن یا یک مدل لوکال انتخاب کن.', 'To start, set the API in Settings → Chat & models, or pick a local model.')} <button type="button" class="zz-link" id="lv-setup">${t('باز کردن تنظیمات', 'Open settings')}</button> <button type="button" class="zz-link" id="lv-local">${t('مدل‌های لوکال', 'Local models')}</button></div>` : ''}
+        ${!lp ? `<div class="zz-live-warn">${t('برای شروع، کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, register an API key or pick a local model.')} <button type="button" class="zz-link" id="lv-setup">${t('ثبت کلید API', 'Set API key')}</button> <button type="button" class="zz-link" id="lv-local">${t('مدل‌های لوکال', 'Local models')}</button></div>` : ''}
         ${!pluginsOn().voice ? `<div class="zz-live-warn">${t('پلاگین صدا و Live خاموش است. از منوی پرامپت ← پلاگین‌ها روشنش کن.', 'The Voice & Live plugin is off. Turn it on in the prompt menu → Plugins.')}</div>` : ''}
       </div>
       <div class="zz-live-row zz-live-tools">
@@ -1135,7 +1142,7 @@
   function bindLive() {
     const root = $('#live-root'); if (!root) return;
     const mbtn = $('#lv-model-btn', root); if (mbtn) mbtn.onclick = e => { e.stopPropagation(); openLiveModelMenu(e.currentTarget); };
-    const setup = $('#lv-setup', root); if (setup) setup.onclick = () => { go('settings'); renderSettings('chat'); };
+    const setup = $('#lv-setup', root); if (setup) setup.onclick = () => liveProviderModal(liveProvider(), () => { if (document.body.dataset.page === 'live') renderLivePage(); });
     const loc = $('#lv-local', root); if (loc) loc.onclick = e => { e.stopPropagation(); openLiveModelMenu($('#lv-model-btn') || e.currentTarget); };
     const provSet = $('#lv-prov-settings', root); if (provSet) provSet.onclick = () => liveProviderModal(liveProvider(), () => { if (document.body.dataset.page === 'live') renderLivePage(); });
     const call = $('#lv-call', root); if (call) call.onclick = () => { if (LV.active) stopLive(); else startLive(); };

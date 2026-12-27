@@ -84,38 +84,63 @@ class Store {
   }
   _encryptState(state) {
     try {
-      if (!state || typeof state !== 'object' || !Array.isArray(state.providers)) return state;
-      const providers = state.providers.map(p => {
-        if (!p || typeof p !== 'object') return p;
-        const key = typeof p.apiKey === 'string' ? p.apiKey : '';
-        if (!key || key.startsWith(ENC_PREFIX)) return p;
-        if (!canEncrypt()) return p;
-        try { return { ...p, apiKey: ENC_PREFIX + safeStorage.encryptString(key).toString('base64') }; }
-        catch (e) { console.warn('Zuzo: encrypting API key failed, storing plaintext:', e && e.message); return p; }
-      });
-      return { ...state, providers };
+      if (!state || typeof state !== 'object') return state;
+      const out = { ...state };
+      if (Array.isArray(state.providers)) {
+        out.providers = state.providers.map(p => {
+          if (!p || typeof p !== 'object') return p;
+          const key = typeof p.apiKey === 'string' ? p.apiKey : '';
+          if (!key || key.startsWith(ENC_PREFIX)) return p;
+          if (!canEncrypt()) return p;
+          try { return { ...p, apiKey: ENC_PREFIX + safeStorage.encryptString(key).toString('base64') }; }
+          catch (e) { console.warn('Zuzo: encrypting API key failed, storing plaintext:', e && e.message); return p; }
+        });
+      }
+      if (state.mouse && typeof state.mouse === 'object') {
+        const mk = typeof state.mouse.apiKey === 'string' ? state.mouse.apiKey : '';
+        if (mk && !mk.startsWith(ENC_PREFIX) && canEncrypt()) {
+          try { out.mouse = { ...state.mouse, apiKey: ENC_PREFIX + safeStorage.encryptString(mk).toString('base64') }; }
+          catch (e) { console.warn('Zuzo: encrypting Mouse API key failed, storing plaintext:', e && e.message); }
+        }
+      }
+      return out;
     } catch { return state; }
   }
   _decryptState(state) {
     try {
-      if (!state || typeof state !== 'object' || !Array.isArray(state.providers)) return state;
-      const providers = state.providers.map(p => {
-        if (!p || typeof p !== 'object') return p;
-        const key = typeof p.apiKey === 'string' ? p.apiKey : '';
-        if (!key.startsWith(ENC_PREFIX)) return p;
-        if (!canEncrypt()) {
-          console.warn('Zuzo: safeStorage is unavailable; encrypted API key cannot be decrypted.');
-          return { ...p, apiKey: '' };
+      if (!state || typeof state !== 'object') return state;
+      const out = { ...state };
+      if (Array.isArray(state.providers)) {
+        out.providers = state.providers.map(p => {
+          if (!p || typeof p !== 'object') return p;
+          const key = typeof p.apiKey === 'string' ? p.apiKey : '';
+          if (!key.startsWith(ENC_PREFIX)) return p;
+          if (!canEncrypt()) {
+            console.warn('Zuzo: safeStorage is unavailable; encrypted API key cannot be decrypted.');
+            return { ...p, apiKey: '' };
+          }
+          try {
+            const plain = safeStorage.decryptString(Buffer.from(key.slice(ENC_PREFIX.length), 'base64'));
+            return { ...p, apiKey: plain };
+          } catch (e) {
+            console.warn('Zuzo: decrypting API key failed:', e && e.message);
+            return { ...p, apiKey: '' };
+          }
+        });
+      }
+      if (state.mouse && typeof state.mouse === 'object') {
+        const mk = typeof state.mouse.apiKey === 'string' ? state.mouse.apiKey : '';
+        if (mk.startsWith(ENC_PREFIX)) {
+          if (!canEncrypt()) {
+            console.warn('Zuzo: safeStorage is unavailable; encrypted Mouse API key cannot be decrypted.');
+            out.mouse = { ...state.mouse, apiKey: '' };
+          } else {
+            try { out.mouse = { ...state.mouse, apiKey: safeStorage.decryptString(Buffer.from(mk.slice(ENC_PREFIX.length), 'base64')) }; }
+            catch (e) { console.warn('Zuzo: decrypting Mouse API key failed:', e && e.message); out.mouse = { ...state.mouse, apiKey: '' }; }
+          }
         }
-        try {
-          const plain = safeStorage.decryptString(Buffer.from(key.slice(ENC_PREFIX.length), 'base64'));
-          return { ...p, apiKey: plain };
-        } catch (e) {
-          console.warn('Zuzo: decrypting API key failed:', e && e.message);
-          return { ...p, apiKey: '' };
-        }
-      });
-      return { ...state, providers };
+      }
+      return out;
     } catch { return state; }
   }
   async readState() {

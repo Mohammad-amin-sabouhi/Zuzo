@@ -71,12 +71,12 @@ node server/index.js
 ./start-server.sh
 ```
 
-The first run opens the English terminal menu. From there you can run the setup wizard, configure providers, set up Telegram, pull local models, chat with the agent, or start the server.
+The first run opens the terminal-first agent. It auto-configures a provider when possible (provider environment variables such as `OPENAI_API_KEY`, then a running local Ollama server, otherwise an interactive prompt) and also starts the web dashboard so the browser and desktop app can connect while you chat. Use `node server/index.js menu` for the English terminal menu.
 
-Start the server directly:
+Start the web/API gateway only:
 
 ```bash
-node server/index.js serve
+node server/index.js serve --open
 # or
 npm run server:serve
 ```
@@ -90,7 +90,8 @@ node server/index.js setup      # full setup wizard
 node server/index.js providers  # add/test/remove providers
 node server/index.js models     # local models (Ollama / LM Studio)
 node server/index.js telegram   # step-by-step Telegram bot wizard
-node server/index.js agent      # chat with the agent in the terminal
+node server/index.js agent      # terminal-first agent (also starts the web dashboard; --no-web to skip)
+node server/index.js menu       # English terminal menu
 node server/index.js config     # server settings
 node server/index.js doctor     # diagnose configuration
 node server/index.js token      # show API token (add --rotate to rotate)

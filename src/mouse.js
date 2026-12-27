@@ -11,7 +11,7 @@
   function esc2(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function $(id) { return document.getElementById(id); }
 
-  const DEFAULT_MOUSE = { endpoint: 'http://127.0.0.1:11434', kind: 'ollama', providerName: 'Ollama', model: '', task: '', chat: [] };
+  const DEFAULT_MOUSE = { endpoint: 'http://127.0.0.1:11434', kind: 'ollama', providerName: 'Ollama', model: '', apiKey: '', task: '', chat: [] };
   function mouseState() {
     if (!S) return Object.assign({}, DEFAULT_MOUSE);
     S.mouse = Object.assign({}, DEFAULT_MOUSE, S.mouse || {});
@@ -132,7 +132,7 @@
 
   function currentSel() {
     const m = mouseState();
-    return { endpoint: m.endpoint, kind: m.kind, providerName: m.providerName, model: m.model };
+    return { endpoint: m.endpoint, kind: m.kind, providerName: m.providerName, model: m.model, apiKey: m.apiKey || '' };
   }
 
   function saveMouse(patch) {
@@ -150,6 +150,8 @@
     if (raw === 'daemon_start') return T('موتور Mouse راه نیفتاد', 'The Mouse engine did not start');
     if (raw === 'no_engine') return T('موتور Mouse پیدا نشد', 'Mouse engine was not found');
     if (raw === 'bad_config') return T('تنظیمات مدل درست نیست', 'The model settings are not valid');
+    if (raw === 'bad_api_key') return T('کلید API درست نیست', 'The API key is not valid');
+    if (raw === 'credential_failed') return T('ذخیره کلید API ناموفق بود', 'Could not store the API key');
     if (raw === 'terminated') return T('نشست بسته شد.', 'The session was closed.');
     if (raw === 'runtime') return T('خطای اجرا در موتور Mouse.', 'Runtime error in the Mouse engine.');
     if (raw === 'no_task') return T('کاری برای ادامه وجود ندارد', 'There is no task to continue');
@@ -254,6 +256,7 @@
             <div class="zz-mch-badges"><span class="zz-mch-engine" id="zm-engine"></span></div>
           </div>
           <button type="button" class="sb-icon zz-mch-clear" id="zm-clear" title="${T('پاک کردن گفتگو', 'Clear chat')}"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+          <button type="button" class="sb-icon zz-mch-key" id="zm-key-btn" title="${T('کلید API', 'API key')}"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/></svg></button>
           <button type="button" class="btn ghost zz-mch-model" id="zm-model-btn" title="${T('انتخاب مدل', 'Choose model')}"></button>
         </div>
         <div class="zz-mch-engine-warn" id="zm-engine-warn" style="display:none"></div>
@@ -283,12 +286,18 @@
       const pauseB = $('zm-pause-btn'); if (pauseB) pauseB.onclick = onPause;
       const clearB = $('zm-clear'); if (clearB) clearB.onclick = onClearChat;
       const mb = $('zm-model-btn'); if (mb) mb.onclick = e => { e.stopPropagation(); toggleMenu(); };
+      const kb = $('zm-key-btn'); if (kb) kb.onclick = e => {
+        e.stopPropagation();
+        if (!MD.menuOpen) openMenu();
+        const k = $('zm-custom-key');
+        if (k) { try { k.scrollIntoView({ block: 'center' }); } catch (err) {} k.focus(); }
+      };
       const mc = $('zm-model-chip'); if (mc) mc.onclick = e => { e.stopPropagation(); toggleMenu(); };
       document.addEventListener('click', e => {
         if (!MD.menuOpen) return;
         const pop = $('zm-models');
         if (pop && pop.contains(e.target)) return;
-        if (e.target.closest && e.target.closest('#zm-model-btn,#zm-model-chip')) return;
+        if (e.target.closest && e.target.closest('#zm-model-btn,#zm-model-chip,#zm-key-btn')) return;
         closeMenu();
       });
       renderChar();
@@ -335,6 +344,7 @@
   function toggleMenu() { if (MD.menuOpen) closeMenu(); else openMenu(); }
   function openMenu() {
     if (!MD.menuOpen) {
+      if (typeof closeMenus === 'function') closeMenus();
       MD.menuOpen = true;
       renderModels();
       const pop = $('zm-models'); if (pop) pop.classList.add('open');
@@ -546,10 +556,18 @@
       html += `</div>`;
     }
     html += `<div class="zm-custom">
-      <div class="zm-custom-hd"><b>${T('Endpoint سفارشی', 'Custom endpoint')}</b><span>${T('برای سرورهای سازگار با OpenAI یا Ollama روی آدرس دیگر', 'For OpenAI-compatible or Ollama servers on another address')}</span></div>
+      <div class="zm-custom-hd"><b>${T('Endpoint سفارشی و کلید API', 'Custom endpoint and API key')}</b><span>${T('برای سرورهای سازگار با OpenAI یا Ollama روی آدرس دیگر؛ کلید API به‌صورت امن ذخیره می‌شود', 'For OpenAI-compatible or Ollama servers on another address; the API key is stored securely')}</span></div>
+      <div class="zm-custom-presets">
+        <button type="button" class="btn ghost" data-zm-preset="openai">OpenAI</button>
+        <button type="button" class="btn ghost" data-zm-preset="openrouter">OpenRouter</button>
+      </div>
       <div class="zm-custom-row">
         <input class="inp mono-inp" id="zm-custom-ep" dir="ltr" value="${esc2(sel.endpoint || '')}" placeholder="http://127.0.0.1:11434">
         <select class="sel" id="zm-custom-kind"><option value="ollama" ${sel.kind === 'ollama' ? 'selected' : ''}>Ollama</option><option value="openai-compat" ${sel.kind === 'openai-compat' ? 'selected' : ''}>OpenAI-compatible</option></select>
+      </div>
+      <div class="zm-custom-row zm-custom-keyrow">
+        <input class="inp mono-inp" id="zm-custom-key" dir="ltr" type="password" value="${esc2(sel.apiKey || '')}" placeholder="${T('کلید API (اختیاری)', 'API key (optional)')}" autocomplete="off">
+        <button type="button" class="btn ghost" id="zm-custom-eye">${T('نمایش', 'Show')}</button>
         <button type="button" class="btn primary" id="zm-custom-save">${T('ذخیره و بازرسی', 'Save & scan')}</button>
       </div>
     </div>`;
@@ -561,13 +579,29 @@
     if (cs) cs.onclick = async () => {
       const ep = String(($('zm-custom-ep') || {}).value || '').trim().replace(/\/+$/, '');
       const kind = ($('zm-custom-kind') || {}).value === 'openai-compat' ? 'openai-compat' : 'ollama';
+      const key = String(($('zm-custom-key') || {}).value || '').trim();
       if (!/^https?:\/\/[^\s]+$/i.test(ep)) { if (typeof toast === 'function') toast(T('آدرس سرور درست نیست', 'The server address is not valid')); return; }
       const changed = ep !== sel.endpoint || kind !== sel.kind;
-      saveMouse({ endpoint: ep, kind, providerName: 'Custom', model: changed ? '' : sel.model });
+      saveMouse({ endpoint: ep, kind, providerName: 'Custom', model: changed ? '' : sel.model, apiKey: kind === 'openai-compat' ? key : '' });
       await detectModels(true);
       renderModels();
       if (typeof toast === 'function') toast(T('Endpoint ذخیره شد', 'Endpoint saved'));
     };
+    const eye = $('zm-custom-eye');
+    if (eye) eye.onclick = () => {
+      const k = $('zm-custom-key'); if (!k) return;
+      const show = k.type === 'password';
+      k.type = show ? 'text' : 'password';
+      eye.textContent = show ? T('پنهان', 'Hide') : T('نمایش', 'Show');
+    };
+    box.querySelectorAll('[data-zm-preset]').forEach(el => {
+      el.onclick = () => {
+        const ep = $('zm-custom-ep'), kind = $('zm-custom-kind');
+        if (ep) ep.value = el.dataset.zmPreset === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1';
+        if (kind) kind.value = 'openai-compat';
+        const k = $('zm-custom-key'); if (k) k.focus();
+      };
+    });
     box.querySelectorAll('[data-zm-pull-cancel]').forEach(el => {
       el.onclick = async () => {
         try { if (Z && Z.localModelsCancelPull) await Z.localModelsCancelPull(); } catch (e) {}
@@ -646,7 +680,7 @@
     const sel = currentSel();
     if (MD.menuOpen) renderModels();
     try {
-      const r = await Z.localModelsDetect({ endpoint: sel.endpoint, kind: sel.kind });
+      const r = await Z.localModelsDetect({ endpoint: sel.endpoint, kind: sel.kind, apiKey: sel.apiKey });
       MD.detect = r && r.ok ? r : { providers: [], apps: {} };
     } catch (e) { MD.detect = { providers: [], apps: {} }; }
     MD.detecting = false;
@@ -704,7 +738,7 @@
 
   function taskOpts(task) {
     const m = mouseState();
-    return { endpoint: m.endpoint, kind: m.kind, model: m.model, accent: accent(), task: String(task || '').trim() };
+    return { endpoint: m.endpoint, kind: m.kind, model: m.model, apiKey: m.apiKey || '', accent: accent(), task: String(task || '').trim() };
   }
 
   async function onPause() {

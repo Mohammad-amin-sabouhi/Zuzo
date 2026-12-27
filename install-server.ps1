@@ -49,7 +49,7 @@ try {
     exit 0
   }
   Write-Host 'Starting Zuzo Server...' -ForegroundColor Cyan
-  & node (Join-Path $destServer 'index.js') serve
+  & node (Join-Path $destServer 'index.js') serve --open
 } finally {
   if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
 }

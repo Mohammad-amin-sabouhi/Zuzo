@@ -5,12 +5,16 @@ Self-hosted AI agent gateway for Zuzo Desktop, Telegram and the browser. Zero ru
 ## Start
 
 ```bash
-node server/index.js            # English terminal menu
-node server/index.js serve      # start API + dashboard + Telegram gateway
+node server/index.js            # terminal-first agent (also starts the web dashboard)
+node server/index.js agent      # same as above; add --no-web to skip the dashboard
+node server/index.js serve      # API + dashboard + Telegram gateway only (add --open to launch the browser)
+node server/index.js menu       # interactive English terminal menu
 node server/index.js setup      # full setup wizard
 node server/index.js doctor     # diagnose configuration
 node server/index.js help       # command reference
 ```
+
+The terminal agent auto-configures a provider when possible: it checks `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `GROQ_API_KEY` and the other supported provider environment variables, then a running local Ollama server, and finally asks for a provider interactively. While the terminal agent is open, the web dashboard is served on the configured port so the desktop app and browser can connect at the same time.
 
 Windows users can double-click `start-server.bat` in the repository root. Linux/macOS users can run `./start-server.sh`.
 
@@ -33,7 +37,7 @@ The terminal UI is English-only so it renders correctly in Windows cmd, PowerShe
 11. Network & public address
 0. Exit
 
-If the server is stopped, run `node server/index.js serve` to start it again, or `node server/index.js agent` to enter the agent environment directly.
+If the server is stopped, run `node server/index.js serve` to start it again, or `node server/index.js` / `node server/index.js agent` to enter the terminal-first agent (which also starts the web dashboard).
 
 ## Data and security
 
