@@ -11,6 +11,8 @@ const CLI_COMMANDS = [
   { cmd: 'zuzo-server config', desc: 'Show or change server settings' },
   { cmd: 'zuzo-server doctor', desc: 'Check configuration, providers, Telegram and local services' },
   { cmd: 'zuzo-server token', desc: 'Show or rotate the API token used by the desktop app' },
+  { cmd: 'zuzo-server pair', desc: 'Create a one-paste desktop connection code/token (no URL/token typing)' },
+  { cmd: 'zuzo-server pair --list', desc: 'List desktop connection tokens (use --revoke <id> or --revoke-all)' },
   { cmd: 'zuzo-server logs', desc: 'Show recent server logs' },
   { cmd: 'zuzo-server help', desc: 'Show this command list' },
 ];
@@ -42,6 +44,7 @@ function getHelpText() {
   for (const c of AGENT_COMMANDS) lines.push(`  ${c.cmd.padEnd(30)} ${c.desc}`);
   lines.push('');
   lines.push('Tip: run "zuzo-server" with no arguments to open the menu. If the server stops, run "zuzo-server serve" to start it again, or "zuzo-server agent" to enter the agent environment.');
+  lines.push('Desktop connection: run "zuzo-server pair" (or open the dashboard → Desktop) and paste the code in Zuzo desktop → Settings → Zuzo Server → Quick connect.');
   return lines.join('\n');
 }
 

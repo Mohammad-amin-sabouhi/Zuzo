@@ -77,6 +77,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   <aside id="side">
     <div class="brand"><div class="logo-mark">Z</div><div><b>Zuzo Server</b><small id="brand-ver">v1.0.0</small></div></div>
     <button class="nav-btn on" data-page="overview"><span class="ic">◈</span> Overview</button>
+    <button class="nav-btn" data-page="desktop"><span class="ic">▣</span> Desktop</button>
     <button class="nav-btn" data-page="chat"><span class="ic">✦</span> Chat</button>
     <button class="nav-btn" data-page="providers"><span class="ic">⚡</span> Providers</button>
     <button class="nav-btn" data-page="local"><span class="ic">◉</span> Local models</button>
@@ -101,6 +102,33 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         <div class="grid g2" style="margin-top:14px">
           <div class="card"><h3>Quick start</h3><div class="desc">Connect the desktop app or use the API.</div><div id="overview-quick" class="hint"></div></div>
           <div class="card"><h3>Recent logs</h3><div class="desc">Latest server events.</div><pre id="overview-logs" style="max-height:220px"></pre></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-desktop">
+        <div class="grid g2">
+          <div class="card">
+            <h3>Connect Windows desktop</h3>
+            <div class="desc">Generate a dedicated token and a one-paste connection code. No server URL or token typing needed in the desktop app.</div>
+            <div class="row"><input id="pair-label" class="grow" placeholder="Label (e.g. My Windows PC)" value="Windows desktop"><button class="btn primary" id="pair-generate">Generate connection code</button></div>
+            <div id="pair-out" style="display:none;margin-top:12px">
+              <label>Connection code</label>
+              <textarea id="pair-code" readonly class="mono" style="min-height:76px"></textarea>
+              <div class="row" style="margin-top:8px"><button class="btn" id="pair-copy">Copy code</button><span class="hint" id="pair-status"></span></div>
+              <div class="hint" style="margin-top:8px">In Zuzo desktop: <b>Settings → Zuzo Server → Quick connect</b>, paste the code and click Connect.</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Dedicated desktop tokens</h3>
+            <div class="desc">Each token can be revoked independently. The main API token is not shown here.</div>
+            <div id="pair-list" class="list"></div>
+            <div class="row" style="margin-top:10px"><button class="btn sm" id="pair-refresh">Refresh</button><button class="btn sm danger" id="pair-revoke-all">Revoke all</button></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Even simpler on the same machine</h3>
+          <div class="desc">When Zuzo Server runs on the same Windows PC, the desktop app detects it automatically. Open <b>Settings → Zuzo Server</b> and click <b>Connect to local server</b>.</div>
+          <pre>zuzo-server pair</pre>
         </div>
       </section>
 
@@ -235,10 +263,11 @@ function showApp() {
 function setPage(name) {
   $$('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.page === name));
   $$('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + name));
-  const titles = { overview: 'Overview', chat: 'Chat', providers: 'Providers', local: 'Local models', telegram: 'Telegram', sessions: 'Sessions', memory: 'Memory', skills: 'Skills', cron: 'Scheduled tasks', commands: 'Commands & help' };
+  const titles = { overview: 'Overview', desktop: 'Desktop connection', chat: 'Chat', providers: 'Providers', local: 'Local models', telegram: 'Telegram', sessions: 'Sessions', memory: 'Memory', skills: 'Skills', cron: 'Scheduled tasks', commands: 'Commands & help' };
   $('#page-title').textContent = titles[name] || name;
   $('#side').classList.remove('open');
   if (name === 'overview') loadOverview();
+  if (name === 'desktop') loadDesktop();
   if (name === 'chat') initChat();
   if (name === 'providers') loadProviders();
   if (name === 'local') loadLocal();
@@ -280,11 +309,26 @@ async function loadOverview() {
     ['Active runs', String(s.activeRuns), s.pendingApprovals + ' pending approvals'],
   ];
   $('#overview-stats').innerHTML = cards.map(([k, v, sub]) => `<div class="stat"><div class="k">${esc(k)}</div><div class="v" title="${esc(v)}">${esc(v)}</div><div class="s" title="${esc(sub)}">${esc(sub)}</div></div>`).join('');
-  $('#overview-quick').innerHTML = `<p>Desktop app: <b>Settings → Server</b>, then enter <span class="mono">${esc(location.origin)}</span> and your API token.</p><p>API health: <a href="/api/health" target="_blank">/api/health</a> · Dashboard: <span class="mono">${esc(location.origin)}</span></p><p>Terminal: <span class="mono">zuzo-server serve</span> · <span class="mono">zuzo-server agent</span> · <span class="mono">zuzo-server help</span></p>`;
+  $('#overview-quick').innerHTML = `<p>Desktop app: <b>Settings → Zuzo Server → Quick connect</b> — paste a connection code from the <b>Desktop</b> page, or click <b>Connect to local server</b> when the server runs on the same PC.</p><p><button class="btn sm" id="overview-pair-btn">Generate desktop connection code</button></p><p>API health: <a href="/api/health" target="_blank">/api/health</a> · Dashboard: <span class="mono">${esc(location.origin)}</span></p><p>Terminal: <span class="mono">zuzo-server serve</span> · <span class="mono">zuzo-server agent</span> · <span class="mono">zuzo-server help</span></p>`;
+  const opb = $('#overview-pair-btn'); if (opb) opb.onclick = () => setPage('desktop');
   try {
     const l = await api('/api/logs?lines=30');
     $('#overview-logs').textContent = (l.logs || []).map(x => `[${new Date(x.ts).toLocaleTimeString()}] ${x.level.toUpperCase()} ${x.msg}`).join('\n') || 'No logs yet.';
   } catch {}
+}
+
+/* ---------- desktop connection ---------- */
+async function loadDesktop() {
+  try {
+    const d = await api('/api/pairing');
+    const list = d.tokens || [];
+    $('#pair-list').innerHTML = list.length ? list.map(t => `<div class="item"><div class="inf"><b>${esc(t.label)} <span class="badge ${t.expired ? 'err' : 'ok'}">${t.expired ? 'expired' : 'active'}</span></b><small>${esc(t.id)} · ${esc(t.prefix)} · created ${new Date(t.createdAt).toLocaleString()}${t.lastUsedAt ? ' · last used ' + new Date(t.lastUsedAt).toLocaleString() : ''}</small></div><button class="btn sm danger" data-pair-revoke="${esc(t.id)}">Revoke</button></div>`).join('') : '<div class="hint">No dedicated desktop tokens yet. Generate one on the left.</div>';
+    $$('[data-pair-revoke]').forEach(b => b.onclick = async () => {
+      if (!confirm('Revoke this desktop token?')) return;
+      try { await api('/api/pairing/' + encodeURIComponent(b.dataset.pairRevoke), { method: 'DELETE' }); toast('Token revoked', 'ok'); loadDesktop(); }
+      catch (e) { toast(e.message, 'err'); }
+    });
+  } catch (e) { $('#pair-list').innerHTML = '<div class="hint">Could not load tokens: ' + esc(e.message) + '</div>'; }
 }
 
 /* ---------- chat ---------- */
@@ -568,6 +612,31 @@ $('#logout').onclick = () => { localStorage.removeItem('zuzo_server_token'); TOK
 $$('.nav-btn').forEach(b => b.onclick = () => setPage(b.dataset.page));
 $('#menu-toggle').onclick = () => $('#side').classList.toggle('open');
 $('#refresh').onclick = () => { const on = $('.nav-btn.on'); if (on) setPage(on.dataset.page); };
+$('#pair-generate').onclick = async () => {
+  const label = $('#pair-label').value.trim() || 'Windows desktop';
+  const b = $('#pair-generate'); b.disabled = true;
+  try {
+    const r = await api('/api/pairing', { method: 'POST', body: { label } });
+    $('#pair-out').style.display = 'block';
+    $('#pair-code').value = r.code || '';
+    $('#pair-status').textContent = 'Token created: ' + r.id;
+    toast('Connection code generated', 'ok');
+    loadDesktop();
+  } catch (e) { toast(e.message, 'err'); }
+  b.disabled = false;
+};
+$('#pair-copy').onclick = async () => {
+  const code = $('#pair-code').value;
+  if (!code) return;
+  try { await navigator.clipboard.writeText(code); toast('Connection code copied', 'ok'); }
+  catch { $('#pair-code').select(); try { document.execCommand('copy'); toast('Connection code copied', 'ok'); } catch { toast('Copy failed', 'err'); } }
+};
+$('#pair-refresh').onclick = () => loadDesktop();
+$('#pair-revoke-all').onclick = async () => {
+  if (!confirm('Revoke all desktop connection tokens?')) return;
+  try { const r = await api('/api/pairing/revoke-all', { method: 'POST' }); toast('Revoked ' + r.revoked + ' token(s)', 'ok'); loadDesktop(); }
+  catch (e) { toast(e.message, 'err'); }
+};
 $('#chat-form').onsubmit = (e) => { e.preventDefault(); sendChat(); };
 $('#chat-input').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } };
 $('#chat-new').onclick = () => { STATE.chatSessionId = null; chatMessages = []; $('#chat-log').innerHTML = ''; addChatMsg('system', 'New session started.'); };

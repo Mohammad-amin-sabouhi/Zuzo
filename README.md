@@ -10,8 +10,8 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - Chat, projects, Zuzo Bots, group rooms, library, Live voice, Mouse (DeskDive) and local models.
 - OpenAI-compatible providers plus Anthropic native support, streaming replies, tool calls and command approval.
 - Memory files (`MEMORY.md`, `USER.md`, `SOUL.md`), skills, workspace tools and file attachments.
-- Preset backgrounds, character avatars, themes and a lightweight glass look tuned for performance.
-- **Server connection**: Settings → Server → enter the server URL and API token → Connect. Chat requests, tools, approvals and local models then run on the server. Disconnect at any time to return to local providers.
+- Preset backgrounds, character avatars, themes and floating glass menus with a lightweight look tuned for performance.
+- **Server connection**: Settings → Zuzo Server → paste a one-paste connection code in **Quick connect**, or click **Connect to local server** when the server runs on the same PC. Manual URL/token entry is still available. Chat requests, tools, approvals and local models then run on the server. Disconnect at any time to return to local providers.
 
 ### Zuzo Server (Node.js 18+, zero dependencies)
 
@@ -22,7 +22,8 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - Telegram bot with a step-by-step setup wizard, allowed-user pairing, slash commands and command approvals.
 - Local models on the server: Ollama detection, hardware check, model recommendations, pull/delete and LM Studio detection. Desktop clients can use these models through the server.
 - Scheduled tasks (cron-style) with Telegram delivery or stored results.
-- One-command startup, doctor checks, logs, token rotation and command help.
+- Dedicated desktop pairing tokens with one-paste connection codes (`zuzo-server pair` or dashboard → Desktop), revocable independently.
+- One-command install from GitHub (`install-server.sh` / `install-server.ps1`), one-command startup, doctor checks, logs, token rotation and command help.
 
 ## Quick start — Desktop
 
@@ -40,6 +41,24 @@ build-zuzo.bat
 Outputs are copied to `dist/` (`Zuzo-Setup-<version>.exe` and `Zuzo-Portable-<version>.exe`).
 
 ## Quick start — Zuzo Server
+
+### One-command install from GitHub
+
+Linux / macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.ps1 | iex
+```
+
+The installer downloads the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command and starts the server. Set `ZUZO_NO_START=1` to install without starting, or `ZUZO_MENU=1` to open the terminal menu after install. On Linux/macOS, if Node.js 18+ is missing, the installer downloads a portable Node.js runtime automatically.
+
+### Run from a clone
 
 Requirements: Node.js 18 or newer. No npm install is needed for the server itself.
 
@@ -74,6 +93,8 @@ node server/index.js agent      # chat with the agent in the terminal
 node server/index.js config     # server settings
 node server/index.js doctor     # diagnose configuration
 node server/index.js token      # show API token (add --rotate to rotate)
+node server/index.js pair       # create a desktop connection code/token
+node server/index.js pair --list  # list desktop tokens (--revoke <id>, --revoke-all)
 node server/index.js logs       # recent logs
 node server/index.js help       # full command reference
 ```
@@ -82,13 +103,22 @@ Server data is stored in `~/.zuzo-server` by default (`%USERPROFILE%\.zuzo-serve
 
 ## Connecting the desktop app to the server
 
-1. Start Zuzo Server (`node server/index.js serve`) and copy the printed token.
-2. Open Zuzo Desktop → **Settings → Server**.
-3. Enter the server URL (for example `http://127.0.0.1:8787` or your VPS address) and the API token.
-4. Click **Test connection**, then **Connect**.
-5. Optionally choose a server provider/model for desktop chats, or leave it on the server default. You can also enable **Auto-connect on startup**.
-6. Send a message in chat. Tool calls and command approvals are handled through the desktop approval dialog.
-7. Click **Disconnect** to stop using the server and return to local providers.
+### Same PC (simplest)
+
+1. Start Zuzo Server (`zuzo-server serve` or `node server/index.js serve`).
+2. Open Zuzo Desktop → **Settings → Zuzo Server**.
+3. Click **Connect to local server**. The desktop app reads the local connection file written by the server and connects automatically — no URL or token typing.
+
+### Remote server / VPS (one-paste code)
+
+1. Open the server dashboard → **Desktop** → **Generate connection code**, or run `zuzo-server pair --url https://your-domain`.
+2. Copy the `zuzo://connect?...` code.
+3. Open Zuzo Desktop → **Settings → Zuzo Server** → paste it in **Quick connect** → click **Quick connect**.
+4. The desktop app fills the URL and dedicated token automatically and connects.
+
+Each desktop gets its own revocable token. The dashboard **Desktop** page lists tokens and lets you revoke one or all of them. Manual URL/token entry is still available below Quick connect.
+
+After connecting, optionally choose a server provider/model for desktop chats, or leave it on the server default. You can also enable **Auto-connect on startup**. Send a message in chat; tool calls and command approvals are handled through the desktop approval dialog. Click **Disconnect** to stop using the server and return to local providers.
 
 The same Server settings page shows server status, providers, local models, Telegram status/setup and the server command reference.
 
@@ -113,6 +143,7 @@ The same Server settings page shows server status, providers, local models, Tele
 All `/api/*` routes except `/api/health` require `Authorization: Bearer <token>` (or `X-Zuzo-Token`).
 
 - `GET /api/health`, `GET /api/status`, `GET /api/commands`, `GET /api/logs`
+- `GET/POST /api/pairing`, `DELETE /api/pairing/:id`, `POST /api/pairing/revoke-all` (dedicated desktop tokens and connection codes)
 - `GET/POST /api/providers`, `POST /api/providers/:id/test`, `GET /api/providers/:id/models`, `DELETE /api/providers/:id`, `POST /api/default`
 - `GET /api/local/status`, `POST /api/local/pull` (SSE progress), `DELETE /api/local/models/:name`, `GET /api/hardware`
 - `GET/POST /api/sessions`, `GET/DELETE /api/sessions/:id`, `POST /api/sessions/:id/clear`
@@ -145,5 +176,7 @@ wallpaper/, character/  Source images for preset backgrounds and avatars
 
 - **دسکتاپ Zuzo**: رابط فارسی راست‌به‌چپ با گزینه انگلیسی، چت، پروژه‌ها، بات‌ها، اتاق‌ها، کتابخانه، Live، Mouse، مدل‌های لوکال و اتصال به سرور.
 - **نسخه سرور Zuzo**: منوی ترمینال انگلیسی، داشبورد وب، API، پرووایدرها، ربات تلگرام با ویزارد مرحله‌به‌مرحله، مدل‌های لوکال روی سرور، حافظه، اسکیل‌ها، کارهای زمان‌بندی‌شده و تأیید دستورها.
-- **راه‌اندازی سرور**: `node server/index.js` یا `start-server.bat`؛ سپس در دسکتاپ از **تنظیمات ← سرور Zuzo** آدرس و توکن را وارد و وصل شوید. برای قطع اتصال دکمه «قطع اتصال» را بزنید.
+- **راه‌اندازی سرور**: `node server/index.js` یا `start-server.bat`؛ نصب یک‌دستوری از گیت‌هاب: `curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash` (ویندوز: `irm .../install-server.ps1 | iex`).
+- **اتصال ساده دسکتاپ**: اگر سرور روی همان سیستم است، در **تنظیمات ← سرور Zuzo** دکمه «اتصال به سرور همین سیستم» را بزنید. برای سرور ریموت، از داشبورد بخش **Desktop** یا دستور `zuzo-server pair` کد اتصال بگیرید و در بخش «اتصال سریع» بچسبانید؛ نیازی به وارد کردن آدرس و توکن نیست.
+- **منوهای شیشه‌ای**: منوهای کشویی دسکتاپ شناور و شیشه‌ای شدند و پس‌زمینه مشکی آن‌ها حذف شد.
 - **راهنمای دستورات**: `node server/index.js help` یا گزینه ۹ در منوی ترمینال.

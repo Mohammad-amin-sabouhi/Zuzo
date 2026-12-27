@@ -65,9 +65,16 @@ class ZuzoServer {
       this.httpServer.listen(port, host, () => resolve());
     });
     this.startedAt = Date.now();
+    const localHost = (host === '0.0.0.0' || host === '::') ? '127.0.0.1' : host;
+    const localUrl = `http://${localHost}:${port}`;
+    try {
+      const localPair = cfgmod.getOrCreateLocalPairingToken();
+      this.desktopToken = localPair.token;
+      cfgmod.writeDesktopConnectFile(localUrl, localPair.token, cfg.serverName);
+    } catch (e) { log.warn('Could not write desktop connection file: ' + (e.message || String(e))); }
     log.info(`Zuzo Server listening on http://${host}:${port}`);
     if (host !== '127.0.0.1' && host !== 'localhost') log.warn('Server is listening on a non-loopback address. Keep the API token private.');
-    return { host, port, token, url: `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}` };
+    return { host, port, token, url: localUrl };
   }
 
   async stop() {
@@ -79,6 +86,7 @@ class ZuzoServer {
     this.pendingApprovals.clear();
     if (this.cron) this.cron.stop();
     if (this.bot) { try { await this.bot.stop(); } catch {} }
+    if (this.desktopToken) { try { cfgmod.removeDesktopConnectFile(this.desktopToken); } catch {} this.desktopToken = null; }
     if (this.httpServer) {
       await new Promise(resolve => {
         try { this.httpServer.close(() => resolve()); } catch { resolve(); }
@@ -137,7 +145,17 @@ class ZuzoServer {
     if (/^Bearer\s+/i.test(auth)) got = auth.replace(/^Bearer\s+/i, '').trim();
     if (!got && h['x-zuzo-token']) got = String(h['x-zuzo-token']).trim();
     if (!got && url && url.searchParams.get('token')) got = String(url.searchParams.get('token')).trim();
-    return !!got && timingSafeEqualStr(got, expected);
+    return !!got && cfgmod.verifyServerToken(got);
+  }
+
+  publicBaseUrl(req) {
+    const h = req.headers || {};
+    const proto = String(h['x-forwarded-proto'] || '').split(',')[0].trim() || 'http';
+    const host = String(h['x-forwarded-host'] || h.host || '').split(',')[0].trim();
+    if (host) return `${proto}://${host}`.replace(/\/+$/, '');
+    const addr = this.httpServer && this.httpServer.address();
+    const hostname = addr && addr.address && addr.address !== '0.0.0.0' && addr.address !== '::' ? addr.address : '127.0.0.1';
+    return `http://${hostname}:${(addr && addr.port) || 8787}`;
   }
 
   sseStart(res) {
@@ -234,6 +252,30 @@ class ZuzoServer {
       return;
     }
 
+    if (pathname === '/api/pairing' && method === 'GET') {
+      this.sendJson(res, 200, { ok: true, tokens: cfgmod.listPairingTokens() });
+      return;
+    }
+    if (pathname === '/api/pairing' && method === 'POST') {
+      const body = await this.readBody(req);
+      const label = String(body.label || 'Windows desktop').trim() || 'Windows desktop';
+      const item = cfgmod.createPairingToken(label);
+      const url = this.publicBaseUrl(req);
+      const code = cfgmod.makeConnectCode(url, item.token, cfg.serverName);
+      this.sendJson(res, 200, { ok: true, id: item.id, label: item.label, token: item.token, code, url, createdAt: item.createdAt, expiresAt: item.expiresAt });
+      return;
+    }
+    if (pathname === '/api/pairing/revoke-all' && method === 'POST') {
+      const n = cfgmod.revokeAllPairingTokens();
+      this.sendJson(res, 200, { ok: true, revoked: n });
+      return;
+    }
+    if (pathname.startsWith('/api/pairing/') && method === 'DELETE') {
+      const id = pathname.slice('/api/pairing/'.length);
+      const revoked = cfgmod.revokePairingToken(id);
+      this.sendJson(res, 200, { ok: true, revoked });
+      return;
+    }
     if (pathname === '/api/commands' && method === 'GET') {
       this.sendJson(res, 200, { ok: true, cli: CLI_COMMANDS, agent: AGENT_COMMANDS, help: getHelpText() });
       return;

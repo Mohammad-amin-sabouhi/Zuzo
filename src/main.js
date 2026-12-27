@@ -267,6 +267,22 @@ function registerIpc() {
     if (p.name !== undefined) serverConfig.name = String(p.name || '');
     return { ...serverConfig };
   });
+  handle('server:discover', async () => {
+    const homes = [];
+    if (process.env.ZUZO_SERVER_HOME) homes.push(process.env.ZUZO_SERVER_HOME);
+    try { homes.push(path.join(app.getPath('home'), '.zuzo-server')); } catch {}
+    for (const home of homes) {
+      try {
+        const file = path.join(home, 'desktop-connect.json');
+        if (!fs.existsSync(file)) continue;
+        const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (j && j.url && j.token) {
+          return { ok: true, url: serverClient.normalizeUrl(j.url), token: String(j.token), name: String(j.name || 'Zuzo Server'), code: String(j.code || '') };
+        }
+      } catch {}
+    }
+    return { ok: false, error: 'Local Zuzo Server was not found. Start the server or paste a connection code.' };
+  });
   handle('server:test', async (_e, cfg) => {
     const c = cfg ? { ...serverConfig, ...cfg } : serverConfig;
     return serverClient.test(c);

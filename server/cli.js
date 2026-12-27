@@ -368,7 +368,50 @@ async function setupWizard() {
   if (await askYesNo('Start the server now?', true)) await serveCommand({});
 }
 
+async function pairCommand(opts = {}) {
+  if (opts.list) {
+    const list = cfgmod.listPairingTokens();
+    if (!list.length) { info('No desktop connection tokens yet. Run "zuzo-server pair" to create one.'); return; }
+    title('Desktop connection tokens');
+    for (const t of list) {
+      line(`  ${C.bold}${t.id}${C.reset}  ${t.label}  ${C.dim}${t.prefix}${C.reset}${t.expired ? C.red + ' · expired' + C.reset : ''}`);
+      line(`      ${C.dim}created ${t.createdAt}${t.lastUsedAt ? ' · last used ' + t.lastUsedAt : ''}${C.reset}`);
+    }
+    return;
+  }
+  if (opts.revoke) {
+    const okRevoked = cfgmod.revokePairingToken(opts.revoke);
+    if (okRevoked) ok('Desktop token revoked: ' + opts.revoke);
+    else err('Token not found: ' + opts.revoke);
+    return;
+  }
+  if (opts.revokeAll) {
+    const n = cfgmod.revokeAllPairingTokens();
+    ok(`Revoked ${n} desktop token(s).`);
+    return;
+  }
+  const cfg = cfgmod.loadConfig();
+  const label = String(opts.label || 'Windows desktop').trim() || 'Windows desktop';
+  const item = cfgmod.createPairingToken(label);
+  const host = cfg.host === '0.0.0.0' || cfg.host === '::' ? '127.0.0.1' : cfg.host;
+  const url = String(opts.url || `http://${host}:${cfg.port}`).replace(/\/+$/, '');
+  const code = cfgmod.makeConnectCode(url, item.token, cfg.serverName);
+  line('');
+  ok('Desktop connection token created.');
+  line(`  Label:   ${item.label}`);
+  line(`  Token:   ${item.token}`);
+  line(`  Server:  ${url}`);
+  line('');
+  line(C.bold + 'Connection code (copy this):' + C.reset);
+  line(C.cyan + code + C.reset);
+  line('');
+  line(C.dim + 'Paste it in Zuzo desktop → Settings → Zuzo Server → Quick connect.' + C.reset);
+  line(C.dim + 'Behind a domain/reverse proxy? Run: zuzo-server pair --url https://your-domain' + C.reset);
+  return item;
+}
+
 async function serveCommand(opts = {}) {
+
   const server = new ZuzoServer({ host: opts.host, port: opts.port, exitOnShutdown: true });
   try {
     const infoRes = await server.start();
@@ -380,7 +423,8 @@ async function serveCommand(opts = {}) {
     line(`  Token:      ${C.bold}${infoRes.token}${C.reset}`);
     line(`  Data:       ${cfgmod.HOME}`);
     line('');
-    line(C.dim + '  Desktop app: Settings → Server → paste URL and token → Connect.' + C.reset);
+    line(C.dim + '  Desktop app: Settings → Zuzo Server → Quick connect (local server is auto-detected).' + C.reset);
+    line(C.dim + '  Remote code: zuzo-server pair --url https://your-domain' + C.reset);
     line(C.dim + '  Commands:    zuzo-server help · zuzo-server agent · zuzo-server telegram' + C.reset);
     line(C.dim + '  Press Ctrl+C to stop the server.' + C.reset);
     line('');
@@ -602,6 +646,7 @@ async function mainMenu() {
     line('  7. Server settings');
     line('  8. Status & doctor');
     line('  9. Commands & help');
+    line(' 10. Desktop connection (create code)');
     line('  0. Exit');
     line('');
     const ch = await ask('Choose', '0');
@@ -616,6 +661,7 @@ async function mainMenu() {
       else if (ch === '7') await configMenu();
       else if (ch === '8') { await statusCommand(); await doctor(); }
       else if (ch === '9') { line(getHelpText()); }
+      else if (ch === '10') { await pairCommand({}); }
       else warn('Unknown option.');
     } catch (e) {
       if (e && e.name === 'AbortError') warn('Cancelled.');
@@ -629,5 +675,5 @@ async function mainMenu() {
 module.exports = {
   banner, mainMenu, serveCommand, setupWizard, providersMenu, addProviderWizard,
   modelsMenu, telegramMenu, telegramWizard, agentChat, configMenu, doctor,
-  statusCommand, printProviders, ask, askYesNo, closeRl,
+  statusCommand, printProviders, pairCommand, ask, askYesNo, closeRl,
 };

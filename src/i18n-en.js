@@ -808,5 +808,8 @@
     'نشست‌ها: ': 'Sessions: ',
     'اسکیل‌ها: ': 'Skills: ',
     'کارهای زمان‌بندی‌شده: ': 'Scheduled tasks: ',
+    'اتصال سریع': 'Quick connect',
+    'کد اتصال را از داشبورد سرور (بخش Desktop) یا دستور zuzo-server pair کپی کن و اینجا بگذار؛ نیازی به وارد کردن آدرس و توکن نیست.': 'Copy the connection code from the server dashboard (Desktop page) or the zuzo-server pair command and paste it here; no URL or token typing needed.',
+    'اتصال به سرور همین سیستم': 'Connect to local server',
   });
 })();

@@ -66,6 +66,7 @@ const api = {
   /* Zuzo Server connection */
   serverGet: () => ipcRenderer.invoke('server:get'),
   serverSet: (patch) => ipcRenderer.invoke('server:set', patch),
+  serverDiscover: () => ipcRenderer.invoke('server:discover'),
   serverTest: (cfg) => ipcRenderer.invoke('server:test', cfg),
   serverConnect: (cfg) => ipcRenderer.invoke('server:connect', cfg),
   serverDisconnect: () => ipcRenderer.invoke('server:disconnect'),

@@ -13,6 +13,7 @@ const MEMORY_DIR = path.join(DATA_DIR, 'memory');
 const LOGS_DIR = path.join(DATA_DIR, 'logs');
 const CONFIG_FILE = path.join(HOME, 'config.json');
 const SECRETS_FILE = path.join(HOME, 'secrets.json');
+const DESKTOP_CONNECT_FILE = path.join(HOME, 'desktop-connect.json');
 
 const PROVIDER_PRESETS = [
   { id: 'openai', name: 'OpenAI', kind: 'openai', baseUrl: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini', requiresKey: true, description: 'GPT models from OpenAI' },
@@ -136,6 +137,7 @@ function loadSecrets() {
   if (!s || typeof s !== 'object') s = {};
   if (!s.providers || typeof s.providers !== 'object') s.providers = {};
   if (!s.telegram || typeof s.telegram !== 'object') s.telegram = {};
+  if (!Array.isArray(s.pairingTokens)) s.pairingTokens = [];
   if (!s.serverToken) {
     s.serverToken = crypto.randomBytes(24).toString('hex');
     saveSecrets(s);
@@ -162,6 +164,124 @@ function rotateServerToken() {
   s.serverToken = crypto.randomBytes(24).toString('hex');
   saveSecrets(s);
   return s.serverToken;
+}
+
+function safeEqual(a, b) {
+  const ba = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  if (ba.length !== bb.length) return false;
+  try { return crypto.timingSafeEqual(ba, bb); } catch { return false; }
+}
+
+function makeConnectCode(url, token, name) {
+  const base = String(url || '').replace(/\/+$/, '');
+  const q = new URLSearchParams({ v: '1', url: base, token: String(token || '') });
+  if (name) q.set('name', String(name));
+  return 'zuzo://connect?' + q.toString();
+}
+
+function createPairingToken(label, opts = {}) {
+  const s = loadSecrets();
+  const now = new Date().toISOString();
+  const token = 'zuzo_pair_' + crypto.randomBytes(24).toString('hex');
+  const item = {
+    id: 'pair_' + crypto.randomBytes(5).toString('hex'),
+    label: String(label || 'Desktop').trim().slice(0, 80) || 'Desktop',
+    token,
+    createdAt: now,
+    lastUsedAt: null,
+    expiresAt: opts.expiresAt || null,
+  };
+  s.pairingTokens.push(item);
+  saveSecrets(s);
+  return item;
+}
+
+function listPairingTokens() {
+  const s = loadSecrets();
+  const now = Date.now();
+  return s.pairingTokens.map(t => ({
+    id: t.id,
+    label: t.label,
+    prefix: String(t.token || '').slice(0, 16) + '…',
+    createdAt: t.createdAt,
+    lastUsedAt: t.lastUsedAt || null,
+    expiresAt: t.expiresAt || null,
+    expired: !!(t.expiresAt && Date.parse(t.expiresAt) <= now),
+  }));
+}
+
+function verifyServerToken(got) {
+  if (!got) return false;
+  const s = loadSecrets();
+  if (safeEqual(got, getServerToken())) return true;
+  const now = Date.now();
+  for (const t of s.pairingTokens) {
+    if (!t || !t.token) continue;
+    if (t.expiresAt && Date.parse(t.expiresAt) <= now) continue;
+    if (safeEqual(got, t.token)) {
+      const last = t.lastUsedAt ? Date.parse(t.lastUsedAt) : 0;
+      if (!last || now - last > 300000) {
+        t.lastUsedAt = new Date(now).toISOString();
+        saveSecrets(s);
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function revokePairingToken(id) {
+  const s = loadSecrets();
+  const before = s.pairingTokens.length;
+  s.pairingTokens = s.pairingTokens.filter(t => t.id !== String(id || ''));
+  if (s.pairingTokens.length !== before) { saveSecrets(s); return true; }
+  return false;
+}
+
+function revokeAllPairingTokens() {
+  const s = loadSecrets();
+  const n = s.pairingTokens.length;
+  s.pairingTokens = [];
+  saveSecrets(s);
+  return n;
+}
+
+function getOrCreateLocalPairingToken() {
+  const s = loadSecrets();
+  const now = Date.now();
+  let t = s.pairingTokens.find(x => x && x.label === 'Local desktop' && x.token && (!x.expiresAt || Date.parse(x.expiresAt) > now));
+  if (!t) t = createPairingToken('Local desktop');
+  return t;
+}
+
+function writeDesktopConnectFile(url, token, name) {
+  ensureDirs();
+  const body = {
+    version: 1,
+    url: String(url || '').replace(/\/+$/, ''),
+    token: String(token || ''),
+    name: String(name || 'Zuzo Server'),
+    code: makeConnectCode(url, token, name),
+    createdAt: new Date().toISOString(),
+  };
+  const tmp = DESKTOP_CONNECT_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(body, null, 2), 'utf8');
+  fs.renameSync(tmp, DESKTOP_CONNECT_FILE);
+  try { fs.chmodSync(DESKTOP_CONNECT_FILE, 0o600); } catch {}
+  return body;
+}
+
+function removeDesktopConnectFile(token) {
+  try {
+    if (!fs.existsSync(DESKTOP_CONNECT_FILE)) return false;
+    if (token) {
+      const cur = JSON.parse(fs.readFileSync(DESKTOP_CONNECT_FILE, 'utf8'));
+      if (cur && cur.token && cur.token !== token) return false;
+    }
+    fs.unlinkSync(DESKTOP_CONNECT_FILE);
+    return true;
+  } catch { return false; }
 }
 
 function getProviderSecret(id) {
@@ -297,9 +417,11 @@ function maskSecret(s) {
 
 module.exports = {
   VERSION, HOME, DATA_DIR, WORKSPACE_DIR, SESSIONS_DIR, MEMORY_DIR, LOGS_DIR,
-  CONFIG_FILE, SECRETS_FILE, PROVIDER_PRESETS, DEFAULT_CONFIG, DEFAULT_AGENT,
+  CONFIG_FILE, SECRETS_FILE, DESKTOP_CONNECT_FILE, PROVIDER_PRESETS, DEFAULT_CONFIG, DEFAULT_AGENT,
   ensureDirs, loadConfig, saveConfig, loadSecrets, saveSecrets,
   getServerToken, rotateServerToken, getProviderSecret, hydrateProvider, redactProvider,
   normalizeProviderInput, upsertProvider, removeProvider, setDefault, resolveProvider,
   getTelegramToken, setTelegramToken, maskSecret,
+  makeConnectCode, createPairingToken, listPairingTokens, verifyServerToken, revokePairingToken, revokeAllPairingTokens,
+  getOrCreateLocalPairingToken, writeDesktopConnectFile, removeDesktopConnectFile,
 };

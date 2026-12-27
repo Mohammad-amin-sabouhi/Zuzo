@@ -385,7 +385,17 @@
       const sv = Object.assign({ url: 'http://127.0.0.1:8787', token: '', connected: false, autoConnect: false, name: '', provider: '', model: '' }, S.server || {});
       const lang = S.settings.lang === 'English';
       return card('سرور Zuzo', 'اتصال برنامه دسکتاپ به نسخه سرور Zuzo برای استفاده از پرووایدرها، مدل‌های لوکال و ربات تلگرام روی سرور', `
-        <div class="zz-row" style="border-top:none">
+        <div class="zz-row zz-srv-quick" style="border-top:none;display:block">
+          <div class="n">اتصال سریع</div>
+          <div class="d">کد اتصال را از داشبورد سرور (بخش Desktop) یا دستور zuzo-server pair کپی کن و اینجا بگذار؛ نیازی به وارد کردن آدرس و توکن نیست.</div>
+          <div class="zz-inp-row" style="margin-top:8px">
+            <input class="inp mono-inp" id="zz-srv-code" dir="ltr" placeholder="zuzo://connect?url=...&token=..." style="flex:1;min-width:220px" autocomplete="off">
+            <button class="btn primary" id="zz-srv-quick">اتصال سریع</button>
+            <button class="btn ghost" id="zz-srv-local-connect">اتصال به سرور همین سیستم</button>
+          </div>
+          <div class="zz-hint" id="zz-srv-quick-msg"></div>
+        </div>
+        <div class="zz-row">
           <div class="inf"><div class="n">وضعیت اتصال</div><div class="d" id="zz-srv-status">${sv.connected ? (lang ? 'Connected to ' : 'متصل به ') + esc(sv.name || 'Zuzo Server') : (lang ? 'Disconnected' : 'قطع')}</div></div>
           <span class="zz-badge ${sv.connected ? 'ok' : ''}" id="zz-srv-badge">${sv.connected ? (lang ? 'Connected' : 'متصل') : (lang ? 'Disconnected' : 'قطع')}</span>
         </div>
@@ -573,6 +583,71 @@
       };
       if (urlI) urlI.onchange = syncServer;
       if (tokI) tokI.onchange = syncServer;
+      const codeI = q('#zz-srv-code'), quickMsg = q('#zz-srv-quick-msg');
+      const setQuickMsg = (t, bad) => { if (quickMsg) { quickMsg.textContent = t || ''; quickMsg.style.color = bad ? 'var(--danger)' : ''; } };
+      const parseServerCode = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        if (/^zuzo:\/\//i.test(s)) {
+          try {
+            const u = new URL(s);
+            const url = u.searchParams.get('url') || '';
+            const token = u.searchParams.get('token') || '';
+            const name = u.searchParams.get('name') || '';
+            if (url && token) return { url, token, name };
+          } catch (e) {}
+          const m = s.match(/^zuzo:\/\/pair\/(.+)$/i);
+          if (m) { try { const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (j && j.url && j.token) return j; } catch (e) {} }
+        }
+        if (/^https?:\/\//i.test(s)) {
+          try { const u = new URL(s); const token = u.searchParams.get('token'); if (token) return { url: u.origin + u.pathname.replace(/\/+$/, ''), token, name: u.searchParams.get('name') || '' }; } catch (e) {}
+        }
+        if (/^zuzo_pair_[a-f0-9]+$/i.test(s) || /^[a-f0-9]{32,}$/i.test(s)) return { url: '', token: s, name: '' };
+        try { const j = JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); if (j && j.token) return { url: j.url || '', token: j.token, name: j.name || '' }; } catch (e) {}
+        return null;
+      };
+      const connectWithCode = async (raw, fromLocal) => {
+        if (!HASZ) { toast(L('فقط در نسخه دسکتاپ','Desktop app only')); return; }
+        const parsed = parseServerCode(raw);
+        if (!parsed) { setQuickMsg(L('کد اتصال معتبر نیست.','Invalid connection code.'), true); return; }
+        const url = parsed.url || (urlI && urlI.value.trim()) || 'http://127.0.0.1:8787';
+        if (urlI) urlI.value = url;
+        if (tokI) tokI.value = parsed.token;
+        S.server.url = url; S.server.token = parsed.token; if (parsed.name) S.server.name = parsed.name;
+        save();
+        if (Z.serverSet) { try { await Z.serverSet({ url, token: parsed.token, name: parsed.name || S.server.name || '', autoConnect: !!S.server.autoConnect }); } catch (e) {} }
+        setQuickMsg(fromLocal ? L('سرور محلی پیدا شد؛ در حال اتصال…','Local server found; connecting…') : L('در حال اتصال…','Connecting…'));
+        try {
+          const r = await Z.serverConnect({ url, token: parsed.token, name: parsed.name || '' });
+          if (r && r.ok) { S.server.connected = true; S.server.name = r.name || parsed.name || 'Zuzo Server'; save(); toast(L('اتصال به سرور برقرار شد','Connected to server')); renderSettings('server'); }
+          else { S.server.connected = false; save(); setQuickMsg(L('خطا: ','Error: ') + ((r && r.error) || L('اتصال برقرار نشد','Connection failed')), true); }
+        } catch (e) { S.server.connected = false; save(); setQuickMsg(L('خطا: ','Error: ') + (e.message || String(e)), true); }
+      };
+      const quickB = q('#zz-srv-quick');
+      if (quickB) quickB.onclick = async () => {
+        const raw = (codeI && codeI.value.trim()) || '';
+        if (!raw) { setQuickMsg(L('کد اتصال را بچسبان.','Paste a connection code first.'), true); return; }
+        quickB.disabled = true; await connectWithCode(raw, false); quickB.disabled = false;
+      };
+      const localB = q('#zz-srv-local-connect');
+      if (localB) localB.onclick = async () => {
+        if (!HASZ || !Z.serverDiscover) { toast(L('فقط در نسخه دسکتاپ','Desktop app only')); return; }
+        localB.disabled = true; setQuickMsg(L('در حال جستجوی سرور محلی…','Looking for a local server…'));
+        try {
+          const d = await Z.serverDiscover();
+          if (d && d.ok) { if (codeI) codeI.value = d.code || ''; await connectWithCode(d.code || JSON.stringify({ url: d.url, token: d.token, name: d.name }), true); }
+          else setQuickMsg(L('سرور محلی پیدا نشد. اول سرور را اجرا کن یا کد اتصال را بچسبان.','Local server not found. Start the server or paste a connection code.'), true);
+        } catch (e) { setQuickMsg(L('خطا: ','Error: ') + (e.message || String(e)), true); }
+        localB.disabled = false;
+      };
+      if (HASZ && Z.serverDiscover) {
+        Z.serverDiscover().then(d => {
+          if (d && d.ok) {
+            if (localB) localB.textContent = L('اتصال به ' + (d.name || 'سرور محلی'), 'Connect to ' + (d.name || 'local server'));
+            if (quickMsg && !quickMsg.textContent) setQuickMsg(L('سرور محلی پیدا شد؛ با یک کلیک وصل شو.','Local server found; connect with one click.'));
+          }
+        }).catch(() => {});
+      }
       const autoB = q('#zz-srv-auto');
       if (autoB) autoB.onclick = async () => { S.server.autoConnect = !S.server.autoConnect; save(); if (HASZ && Z.serverSet) { try { await Z.serverSet({ autoConnect: S.server.autoConnect }); } catch (e) {} } renderSettings('server'); };
       const provSel = q('#zz-srv-prov'), modelI = q('#zz-srv-model');

@@ -29,6 +29,7 @@ The terminal UI is English-only so it renders correctly in Windows cmd, PowerShe
 7. Server settings
 8. Status & doctor
 9. Commands & help
+10. Desktop connection (create code)
 0. Exit
 
 If the server is stopped, run `node server/index.js serve` to start it again, or `node server/index.js agent` to enter the agent environment directly.
@@ -80,6 +81,23 @@ Commands: `/start`, `/help`, `/new`, `/reset`, `/status`, `/model`, `/provider`,
 
 See the root README for the endpoint list. The dashboard is served at `/` and uses the same API token.
 
+## One-command install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.ps1 | iex
+```
+
+The installer fetches the latest code from GitHub, installs it under `~/.zuzo-server/app`, creates the `zuzo-server` command and starts the server. Use `ZUZO_NO_START=1` to skip starting.
+
 ## Desktop connection
 
-In Zuzo Desktop open **Settings → Server**, enter the server URL and API token, test, then connect. The desktop app routes chat, tools, approvals and local-model operations to the server. Disconnect at any time to return to local providers.
+- **Same PC**: start the server, then open Zuzo Desktop → **Settings → Zuzo Server** → **Connect to local server**. The server writes `~/.zuzo-server/desktop-connect.json` with a dedicated local token; the desktop app detects it automatically.
+- **Remote / VPS**: open the dashboard → **Desktop** → **Generate connection code**, or run `zuzo-server pair --url https://your-domain`. Paste the `zuzo://connect?...` code in Zuzo Desktop → **Settings → Zuzo Server → Quick connect**.
+- Each desktop token is independent and revocable from the dashboard or with `zuzo-server pair --list` / `--revoke <id>` / `--revoke-all`.
+- Manual URL/token entry remains available. The desktop app routes chat, tools, approvals and local-model operations to the server. Disconnect at any time to return to local providers.

@@ -85,6 +85,17 @@ async function main() {
     await cli.statusCommand();
     return;
   }
+  if (cmd === 'pair' || cmd === 'connect') {
+    const flag = (k) => (args.flags[k] && args.flags[k] !== true ? String(args.flags[k]) : '');
+    await cli.pairCommand({
+      list: !!args.flags.list,
+      revoke: flag('revoke'),
+      revokeAll: !!args.flags['revoke-all'],
+      label: flag('label') || args._[1] || '',
+      url: flag('url'),
+    });
+    return;
+  }
   if (cmd === 'token') {
     if (args.flags.rotate) {
       const t = cfgmod.rotateServerToken();

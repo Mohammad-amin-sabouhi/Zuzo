@@ -1567,3 +1567,47 @@ html[data-bg-fluted="1"] #zz-fluted{opacity:.7!important}
 .zz-hw-card small{display:block;font-size:10.5px;color:var(--text-3);margin-top:2px;line-height:1.55;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .zz-hw-ic{margin-top:1px}
 @media(max-width:620px){.zz-hw-grid{grid-template-columns:1fr}}
+
+/* ============================================================
+   ROUND 6 — floating glass menus
+============================================================ */
+.menu,.zz-pm-menu,.zz-ws-menu,.zz-more-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu,#menu-model,#menu-generic,.zm-pop{
+  -webkit-backdrop-filter:blur(34px) saturate(1.9) brightness(1.12)!important;
+  backdrop-filter:blur(34px) saturate(1.9) brightness(1.12)!important;
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.05) 44%,rgba(255,255,255,0) 76%),
+    color-mix(in srgb,var(--menu-bg) 48%,transparent)!important;
+  border:1px solid color-mix(in srgb,var(--text) 22%,transparent)!important;
+  border-radius:18px!important;
+  box-shadow:
+    0 34px 86px -18px rgba(0,0,0,.74),
+    0 12px 34px -14px rgba(0,0,0,.52),
+    inset 0 1px 0 rgba(255,255,255,.24),
+    inset 0 0 0 1px rgba(255,255,255,.05)!important;
+  transform-origin:top center;
+}
+html[data-theme="light"] .menu,html[data-theme="light"] .zz-pm-menu,html[data-theme="light"] .zz-ws-menu,html[data-theme="light"] .zz-more-menu,html[data-theme="light"] .zz-ct-menu,html[data-theme="light"] .zz-lm-menu,html[data-theme="light"] .zz-proj-menu,html[data-theme="light"] #menu-model,html[data-theme="light"] #menu-generic,html[data-theme="light"] .zm-pop{
+  background:
+    linear-gradient(145deg,rgba(255,255,255,.86),rgba(255,255,255,.58) 46%,rgba(255,255,255,.44) 100%),
+    color-mix(in srgb,#fff 58%,transparent)!important;
+  border-color:rgba(15,20,25,.14)!important;
+  box-shadow:
+    0 32px 76px -18px rgba(15,20,25,.3),
+    0 10px 28px -14px rgba(15,20,25,.2),
+    inset 0 1px 0 rgba(255,255,255,.92),
+    inset 0 0 0 1px rgba(255,255,255,.35)!important;
+}
+.menu.open,.zm-pop.open{animation:zzGlassMenuIn .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes zzGlassMenuIn{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.menu .mi,.model-it,.zz-ct-item,.zz-pm-item,.zz-pm-row,.zz-ws-act,.zz-ws-proj{border-radius:11px}
+.menu .mi:hover,.model-it:hover,.zz-ct-item:hover,.zz-pm-item:hover,.zz-pm-row:hover,.zz-ws-act:hover,.zz-ws-proj:hover{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 22%,transparent),transparent 86%),color-mix(in srgb,var(--text) 9%,transparent)!important;
+  box-shadow:inset 2px 0 0 var(--blue),0 6px 16px -10px rgba(0,0,0,.45);
+}
+.menu .sep{background:color-mix(in srgb,var(--text) 12%,transparent)!important}
+.menu .hd{color:color-mix(in srgb,var(--text-2) 82%,transparent)}
+.zz-more-menu,.zz-ws-menu,.zz-pm-menu,.zz-ct-menu,.zz-lm-menu,.zz-proj-menu{padding:8px}
+.zz-srv-quick{background:linear-gradient(135deg,color-mix(in srgb,var(--blue) 12%,transparent),transparent 62%),color-mix(in srgb,var(--bg-fill) 70%,transparent)!important;border:1px solid color-mix(in srgb,var(--blue) 24%,var(--border-soft))!important;border-radius:14px;padding:12px 14px!important;margin-bottom:6px}
+.zz-srv-quick .n{font-weight:800}
+.zz-srv-quick .zz-inp-row{margin-top:8px}
+@media(prefers-reduced-motion:reduce){.menu.open,.zm-pop.open{animation:none}}
