@@ -10,6 +10,7 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - Chat, projects, Zuzo Bots, group rooms, library, Live voice, Mouse (DeskDive) and local models.
 - OpenAI-compatible providers plus Anthropic native support, streaming replies, tool calls and command approval.
 - Memory files (`MEMORY.md`, `USER.md`, `SOUL.md`), skills, workspace tools and file attachments.
+- Hermes-style floating sidebar: dark matte panel with subtle blur, 14px rounded corners, clean spacing, lighter active rows, tidy accordion sections and a separate profile footer. Fully synced with light/dark theme, accent colors, theme presets and icon styles.
 - Preset backgrounds, character avatars, themes and floating glass menus with a lightweight look tuned for performance.
 - **Server connection**: Settings → Zuzo Server → paste a one-paste connection code in **Quick connect**, or click **Connect to local server** when the server runs on the same PC. Manual URL/token entry is still available. Chat requests, tools, approvals and local models then run on the server. Disconnect at any time to return to local providers.
 - **MCP servers**: Settings → MCP servers adds real Model Context Protocol servers (Streamable HTTP or stdio), tests their tools, and exposes enabled tools to the desktop agent as `mcp__<server>__<tool>`. Includes a Box by Simular preset (`https://mcp.box.simular.ai/mcp` with a personal key from `box.simular.ai/access`).
