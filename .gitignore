@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-build/
+test-run/
+server/data/
+server/node_modules/
+*.log
+nul
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+grok-fixed.html
+.cloud-attachments/
+.freebuff/
+resources/deskdive/deskdive.exe

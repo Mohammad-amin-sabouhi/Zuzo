@@ -1,0 +1,20 @@
+{
+  "name": "zuzo-server",
+  "version": "1.0.0",
+  "description": "Zuzo Server — self-hosted AI agent gateway with providers, Telegram bot, local models and a desktop connection API",
+  "main": "index.js",
+  "bin": {
+    "zuzo-server": "index.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "menu": "node index.js menu",
+    "serve": "node index.js serve",
+    "setup": "node index.js setup",
+    "doctor": "node index.js doctor"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,81 @@
+{
+  "name": "zuzo",
+  "productName": "Zuzo",
+  "version": "1.2.0",
+  "description": "Zuzo — دستیار و ایجنت هوش مصنوعی دسکتاپ، سبک و آفلاین",
+  "main": "src/main.js",
+  "author": "Zuzo",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis portable",
+    "server": "node server/index.js",
+    "server:menu": "node server/index.js menu",
+    "server:serve": "node server/index.js serve",
+    "server:setup": "node server/index.js setup",
+    "server:doctor": "node server/index.js doctor"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "@fontsource-variable/vazirmatn": "^5.1.0"
+  },
+  "build": {
+    "appId": "com.zuzo.agent",
+    "productName": "Zuzo",
+    "copyright": "Copyright © 2026 Zuzo",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "extraResources": [
+      {
+        "from": "resources/deskdive",
+        "to": "deskdive",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Zuzo",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "artifactName": "Zuzo-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Zuzo-Portable-${version}.exe"
+    }
+  }
+}
