@@ -80,6 +80,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
     <button class="nav-btn" data-page="desktop"><span class="ic">▣</span> Desktop</button>
     <button class="nav-btn" data-page="chat"><span class="ic">✦</span> Chat</button>
     <button class="nav-btn" data-page="providers"><span class="ic">⚡</span> Providers</button>
+    <button class="nav-btn" data-page="mcp"><span class="ic">⚙</span> MCP servers</button>
     <button class="nav-btn" data-page="local"><span class="ic">◉</span> Local models</button>
     <button class="nav-btn" data-page="telegram"><span class="ic">✈</span> Telegram</button>
     <button class="nav-btn" data-page="sessions"><span class="ic">☰</span> Sessions</button>
@@ -174,6 +175,28 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         </div>
       </section>
 
+      <section class="page" id="page-mcp">
+        <div class="grid g2">
+          <div class="card"><h3>MCP servers</h3><div class="desc">External tools exposed to the agent via Model Context Protocol. Enabled servers are available to chat, Telegram, CLI and scheduled tasks.</div><div id="mcp-list" class="list"></div></div>
+          <div class="card"><h3>Add or update MCP server</h3><div class="desc">Streamable HTTP or stdio. For Box by Simular use <span class="mono">https://mcp.box.simular.ai/mcp</span> with a personal key from <span class="mono">box.simular.ai/access</span>.</div>
+            <form id="mcp-form" class="form-grid">
+              <div><label>Server id</label><input id="mcp-id" placeholder="box"></div>
+              <div><label>Name</label><input id="mcp-name" placeholder="Box by Simular"></div>
+              <div><label>Transport</label><select id="mcp-transport"><option value="http">HTTP (Streamable)</option><option value="stdio">stdio</option></select></div>
+              <div><label>Enabled</label><select id="mcp-enabled"><option value="1">Enabled</option><option value="0">Disabled</option></select></div>
+              <div class="full"><label>URL (HTTP)</label><input id="mcp-url" placeholder="https://mcp.box.simular.ai/mcp"></div>
+              <div class="full"><label>Bearer token (HTTP, blank keeps existing)</label><input id="mcp-token" type="password" placeholder="personal key" autocomplete="off"></div>
+              <div class="full"><label>Extra headers (HTTP, one Key: Value per line)</label><textarea id="mcp-headers" placeholder="X-Custom: value"></textarea></div>
+              <div class="full"><label>Command (stdio)</label><input id="mcp-command" placeholder="npx"></div>
+              <div class="full"><label>Arguments (stdio, space separated)</label><input id="mcp-args" placeholder="-y @modelcontextprotocol/server-filesystem C:\path"></div>
+              <div class="full"><label>Environment (stdio, one KEY=VALUE per line)</label><textarea id="mcp-env" placeholder="API_KEY=..."></textarea></div>
+              <div class="full row"><button class="btn primary" type="submit">Save server</button><button class="btn" type="button" id="mcp-test">Test</button><button class="btn" type="button" id="mcp-box-preset">Fill Box preset</button></div>
+            </form>
+            <pre id="mcp-out" style="margin-top:10px;display:none"></pre>
+          </div>
+        </div>
+      </section>
+
       <section class="page" id="page-local">
         <div class="grid g2">
           <div class="card"><h3>Local model services</h3><div class="desc">Ollama and LM Studio running on the server machine.</div><div class="row" style="margin-bottom:10px"><button class="btn sm" id="local-refresh">Refresh</button><button class="btn sm" id="hw-refresh">Hardware</button></div><div id="local-list" class="list"></div><pre id="hw-out" style="margin-top:10px;display:none"></pre></div>
@@ -231,7 +254,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let TOKEN = localStorage.getItem('zuzo_server_token') || '';
-let STATE = { status: null, providers: [], presets: [], defaultProvider: '', defaultModel: '', chatSessionId: null, chatAbort: null, memory: {}, memFile: 'MEMORY.md', skills: [], cron: [], sessions: [], local: null };
+let STATE = { status: null, providers: [], presets: [], defaultProvider: '', defaultModel: '', chatSessionId: null, chatAbort: null, memory: {}, memFile: 'MEMORY.md', skills: [], cron: [], sessions: [], local: null, mcp: [] };
 let chatMessages = [];
 let chatBusy = false;
 
@@ -268,13 +291,14 @@ function showApp() {
 function setPage(name) {
   $$('.nav-btn').forEach(b => b.classList.toggle('on', b.dataset.page === name));
   $$('.page').forEach(p => p.classList.toggle('on', p.id === 'page-' + name));
-  const titles = { overview: 'Overview', desktop: 'Desktop connection', chat: 'Chat', providers: 'Providers', local: 'Local models', telegram: 'Telegram', sessions: 'Sessions', memory: 'Memory', skills: 'Skills', cron: 'Scheduled tasks', commands: 'Commands & help' };
+  const titles = { overview: 'Overview', desktop: 'Desktop connection', chat: 'Chat', providers: 'Providers', mcp: 'MCP servers', local: 'Local models', telegram: 'Telegram', sessions: 'Sessions', memory: 'Memory', skills: 'Skills', cron: 'Scheduled tasks', commands: 'Commands & help' };
   $('#page-title').textContent = titles[name] || name;
   $('#side').classList.remove('open');
   if (name === 'overview') loadOverview();
   if (name === 'desktop') loadDesktop();
   if (name === 'chat') initChat();
   if (name === 'providers') loadProviders();
+  if (name === 'mcp') loadMcp();
   if (name === 'local') loadLocal();
   if (name === 'telegram') loadTelegram();
   if (name === 'sessions') loadSessions();
@@ -506,6 +530,78 @@ async function loadProviders() {
 }
 function providerFormBody() {
   return { id: $('#pv-id').value.trim(), name: $('#pv-name').value.trim(), kind: $('#pv-kind').value, baseUrl: $('#pv-base').value.trim(), model: $('#pv-model').value.trim(), apiKey: $('#pv-key').value };
+}
+
+/* ---------- MCP servers ---------- */
+function mcpFormBody() {
+  const transport = $('#mcp-transport').value === 'stdio' ? 'stdio' : 'http';
+  const body = { id: $('#mcp-id').value.trim(), name: $('#mcp-name').value.trim(), transport, enabled: $('#mcp-enabled').value !== '0' };
+  if (transport === 'http') {
+    body.url = $('#mcp-url').value.trim();
+    const headers = {};
+    $('#mcp-headers').value.split(/\r?\n/).forEach(line => {
+      const i = line.indexOf(':');
+      if (i > 0) { const k = line.slice(0, i).trim(); const v = line.slice(i + 1).trim(); if (k) headers[k] = v; }
+    });
+    const tok = $('#mcp-token').value.trim();
+    if (tok) headers.Authorization = /^Bearer\s+/i.test(tok) ? tok : 'Bearer ' + tok;
+    body.headers = headers;
+  } else {
+    body.command = $('#mcp-command').value.trim();
+    const argRaw = $('#mcp-args').value.trim();
+    body.args = argRaw ? (argRaw.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(a => a.replace(/^"|"$/g, '')) : [];
+    const env = {};
+    $('#mcp-env').value.split(/\r?\n/).forEach(line => {
+      const i = line.indexOf('=');
+      if (i > 0) { const k = line.slice(0, i).trim(); const v = line.slice(i + 1).trim(); if (k) env[k] = v; }
+    });
+    body.env = env;
+  }
+  return body;
+}
+function fillMcpForm(s) {
+  $('#mcp-id').value = s.id || '';
+  $('#mcp-name').value = s.name || '';
+  $('#mcp-transport').value = s.transport === 'stdio' ? 'stdio' : 'http';
+  $('#mcp-enabled').value = s.enabled === false ? '0' : '1';
+  $('#mcp-url').value = s.url || '';
+  $('#mcp-token').value = '';
+  $('#mcp-headers').value = Object.entries(s.headers || {}).filter(([k]) => !/^authorization$/i.test(k)).map(([k, v]) => k + ': ' + v).join('\n');
+  $('#mcp-command').value = s.command || '';
+  $('#mcp-args').value = Array.isArray(s.args) ? s.args.join(' ') : '';
+  $('#mcp-env').value = Object.entries(s.env || {}).map(([k, v]) => k + '=' + v).join('\n');
+}
+async function loadMcp() {
+  const d = await api('/api/mcp');
+  STATE.mcp = d.servers || [];
+  $('#mcp-list').innerHTML = STATE.mcp.length ? STATE.mcp.map(s => `
+    <div class="item">
+      <div class="inf"><b>${esc(s.name || s.id)} <span class="badge">${esc(s.id)}</span> <span class="badge ${s.enabled !== false ? 'ok' : 'err'}">${s.enabled !== false ? 'enabled' : 'disabled'}</span></b><small>${esc(s.transport === 'stdio' ? ((s.command || '') + ' ' + (s.args || []).join(' ')) : (s.url || ''))}</small></div>
+      <div class="row" style="gap:5px">
+        <button class="btn sm" data-mcp-test="${esc(s.id)}">Test</button>
+        <button class="btn sm" data-mcp-edit="${esc(s.id)}">Edit</button>
+        <button class="btn sm danger" data-mcp-del="${esc(s.id)}">Delete</button>
+      </div>
+    </div>`).join('') : '<div class="hint">No MCP servers yet. Add one on the right.</div>';
+  $$('[data-mcp-test]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Testing…';
+    try {
+      const r = await api('/api/mcp/test', { method: 'POST', body: { id: b.dataset.mcpTest } });
+      const out = $('#mcp-out'); out.style.display = 'block';
+      out.textContent = r.ok ? ('OK — ' + (r.tools || []).length + ' tools: ' + (r.tools || []).map(t => t.name).join(', ')) : ('Error: ' + (r.error || 'failed'));
+      toast(r.ok ? 'MCP connection OK' : 'MCP error: ' + r.error, r.ok ? 'ok' : 'err');
+    } catch (e) { toast(e.message, 'err'); }
+    b.disabled = false; b.textContent = 'Test';
+  });
+  $$('[data-mcp-edit]').forEach(b => b.onclick = () => {
+    const s = STATE.mcp.find(x => x.id === b.dataset.mcpEdit);
+    if (s) { fillMcpForm(s); toast('Loaded ' + s.id + ' into the form'); }
+  });
+  $$('[data-mcp-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('Remove MCP server ' + b.dataset.mcpDel + '?')) return;
+    try { await api('/api/mcp/' + encodeURIComponent(b.dataset.mcpDel), { method: 'DELETE' }); toast('Removed', 'ok'); loadMcp(); }
+    catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ---------- local models ---------- */
@@ -744,6 +840,31 @@ $('#skill-form').onsubmit = async (e) => {
     await api('/api/skills', { method: 'POST', body });
     delete $('#skill-form').dataset.id; $('#skill-form').reset(); toast('Skill saved', 'ok'); loadSkills();
   } catch (err) { toast(err.message, 'err'); }
+};
+$('#mcp-form').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const body = mcpFormBody();
+    if (!body.id && body.name) body.id = body.name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!body.id) { toast('Server id is required', 'err'); return; }
+    if (body.transport === 'http' && !/^https?:\/\//i.test(body.url || '')) { toast('URL must start with http:// or https://', 'err'); return; }
+    if (body.transport === 'stdio' && !body.command) { toast('Command is required', 'err'); return; }
+    const r = await api('/api/mcp', { method: 'POST', body });
+    toast('Saved MCP server ' + r.server.id, 'ok'); loadMcp();
+  } catch (err) { toast(err.message, 'err'); }
+};
+$('#mcp-test').onclick = async () => {
+  const out = $('#mcp-out'); out.style.display = 'block'; out.textContent = 'Testing MCP connection…';
+  try {
+    const body = mcpFormBody();
+    const r = await api('/api/mcp/test', { method: 'POST', body });
+    out.textContent = r.ok ? ('OK — ' + (r.tools || []).length + ' tools: ' + (r.tools || []).map(t => t.name).join(', ')) : ('Error: ' + (r.error || 'failed'));
+    toast(r.ok ? 'MCP connection OK' : 'MCP error: ' + r.error, r.ok ? 'ok' : 'err');
+  } catch (err) { out.textContent = 'Error: ' + err.message; toast(err.message, 'err'); }
+};
+$('#mcp-box-preset').onclick = () => {
+  fillMcpForm({ id: 'box', name: 'Box by Simular', transport: 'http', url: 'https://mcp.box.simular.ai/mcp', headers: {}, enabled: true });
+  toast('Box preset loaded — paste your personal key from box.simular.ai/access');
 };
 $('#cron-form').onsubmit = async (e) => {
   e.preventDefault();

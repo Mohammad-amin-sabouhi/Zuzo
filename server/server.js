@@ -13,6 +13,8 @@ const { CronScheduler } = require('./cron');
 const { CLI_COMMANDS, AGENT_COMMANDS, getHelpText } = require('./commands');
 const log = require('./logger');
 const network = require('./network');
+const { proxyFetch } = require('./http');
+const mcpmod = require('./mcp');
 
 const DASHBOARD_FILE = path.join(__dirname, 'dashboard.html');
 
@@ -279,6 +281,7 @@ class ZuzoServer {
         telegram: this.bot ? this.bot.status() : { running: false },
         stats: sessions.stats(),
         agent: cfg.agent,
+        mcpServers: (cfg.mcpServers || []).map(s => cfgmod.redactMcpServer(s)),
         dataDir: cfgmod.HOME,
         activeRuns: this.activeRuns.size,
         pendingApprovals: this.pendingApprovals.size,
@@ -516,6 +519,51 @@ class ZuzoServer {
       return;
     }
 
+    if (pathname === '/api/mcp' && method === 'GET') {
+      this.sendJson(res, 200, { ok: true, servers: (cfg.mcpServers || []).map(s => cfgmod.redactMcpServer(s)) });
+      return;
+    }
+    if (pathname === '/api/mcp' && method === 'POST') {
+      const body = await this.readBody(req);
+      const server = cfgmod.upsertMcpServer(body);
+      this.sendJson(res, 200, { ok: true, server });
+      return;
+    }
+    if (pathname === '/api/mcp/test' && method === 'POST') {
+      const body = await this.readBody(req);
+      let cfgIn = body;
+      if (body.id) {
+        const existing = (cfg.mcpServers || []).find(s => s.id === String(body.id).trim().toLowerCase());
+        if (existing) cfgIn = Object.assign({}, existing, body);
+      }
+      let normalized;
+      try { normalized = cfgmod.normalizeMcpServer(cfgIn); }
+      catch (e) { this.sendJson(res, 200, { ok: false, error: e.message || String(e) }); return; }
+      const result = await mcpmod.testServer(normalized, { fetch: proxyFetch });
+      this.sendJson(res, 200, result);
+      return;
+    }
+    if (pathname === '/api/mcp/tools' && method === 'POST') {
+      const body = await this.readBody(req);
+      let cfgIn = body;
+      if (body.id) {
+        const existing = (cfg.mcpServers || []).find(s => s.id === String(body.id).trim().toLowerCase());
+        if (existing) cfgIn = Object.assign({}, existing, body);
+      }
+      let normalized;
+      try { normalized = cfgmod.normalizeMcpServer(cfgIn); }
+      catch (e) { this.sendJson(res, 200, { ok: false, error: e.message || String(e) }); return; }
+      const result = await mcpmod.testServer(normalized, { fetch: proxyFetch });
+      this.sendJson(res, 200, result);
+      return;
+    }
+    m = /^\/api\/mcp\/([^/]+)$/.exec(pathname);
+    if (m && method === 'DELETE') {
+      const removed = cfgmod.removeMcpServer(decodeURIComponent(m[1]));
+      this.sendJson(res, 200, { ok: true, removed });
+      return;
+    }
+
     if (pathname === '/api/cron' && method === 'GET') {
       this.sendJson(res, 200, { ok: true, cron: sessions.listCron() });
       return;
@@ -730,6 +778,7 @@ class ZuzoServer {
           mode: body.mode || agentSettings.mode,
           memories,
           skills,
+          mcpServers: cfg.mcpServers || [],
           systemPrompt: body.systemPrompt || '',
           platform: body.platform || 'api',
           agentSettings,

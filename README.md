@@ -12,13 +12,15 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - Memory files (`MEMORY.md`, `USER.md`, `SOUL.md`), skills, workspace tools and file attachments.
 - Preset backgrounds, character avatars, themes and floating glass menus with a lightweight look tuned for performance.
 - **Server connection**: Settings → Zuzo Server → paste a one-paste connection code in **Quick connect**, or click **Connect to local server** when the server runs on the same PC. Manual URL/token entry is still available. Chat requests, tools, approvals and local models then run on the server. Disconnect at any time to return to local providers.
+- **MCP servers**: Settings → MCP servers adds real Model Context Protocol servers (Streamable HTTP or stdio), tests their tools, and exposes enabled tools to the desktop agent as `mcp__<server>__<tool>`. Includes a Box by Simular preset (`https://mcp.box.simular.ai/mcp` with a personal key from `box.simular.ai/access`).
 
 ### Zuzo Server (Node.js 18+, zero dependencies)
 
 - English terminal menu and command-line interface.
 - HTTP API + Server-Sent Events streaming + a clean web dashboard.
 - Providers: OpenAI, OpenRouter, Anthropic (native Messages API), Google Gemini, DeepSeek, Groq, Mistral, xAI, Together, Fireworks, Perplexity, Ollama, LM Studio and any custom OpenAI-compatible endpoint.
-- Agent runtime with streaming, tool calls, retries, fallback provider, context trimming, command approvals, memory, skills and sessions.
+- Agent runtime with streaming, tool calls, retries, fallback provider, context trimming, command approvals, memory, skills, sessions and MCP servers (Streamable HTTP + stdio, including Box by Simular).
+- MCP management from the dashboard (**MCP servers**), the API (`/api/mcp`), and the CLI (`zuzo-server mcp`). Enabled MCP tools are available to API chat, Telegram, terminal agent and scheduled tasks.
 - Telegram bot with a step-by-step setup wizard, allowed-user pairing, slash commands and command approvals.
 - Local models on the server: Ollama detection, hardware check, model recommendations, pull/delete and LM Studio detection. Desktop clients can use these models through the server.
 - Scheduled tasks (cron-style) with Telegram delivery or stored results.

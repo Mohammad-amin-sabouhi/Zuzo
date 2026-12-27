@@ -200,7 +200,7 @@ async function webSearch(query, maxResults = 5) {
   return results;
 }
 
-function createExecutor({ workspace, memory, requestApproval, emit, settings, signal }) {
+function createExecutor({ workspace, memory, requestApproval, emit, settings, signal, mcp, mcpSchemas }) {
   const ws = path.resolve(workspace || '.');
   const cfg = settings || {};
   const safeEmit = (ev) => { try { if (typeof emit === 'function') emit(ev); } catch {} };
@@ -328,7 +328,10 @@ function createExecutor({ workspace, memory, requestApproval, emit, settings, si
       case 'get_time': {
         return new Date().toString();
       }
-      default: throw new Error('Unknown tool: ' + name);
+      default: {
+        if (mcp && typeof name === 'string' && name.startsWith('mcp__')) return await mcp.call(name, args);
+        throw new Error('Unknown tool: ' + name);
+      }
     }
   };
 
@@ -343,7 +346,9 @@ function createExecutor({ workspace, memory, requestApproval, emit, settings, si
       if (n === 'run_command' && cfg.terminalEnabled === false) return false;
       return true;
     });
-    return cfg.toolsEnabled === false ? [] : list;
+    if (cfg.toolsEnabled === false) return [];
+    if (cfg.mcpEnabled !== false && Array.isArray(mcpSchemas) && mcpSchemas.length) return list.concat(mcpSchemas);
+    return list;
   };
   return exec;
 }

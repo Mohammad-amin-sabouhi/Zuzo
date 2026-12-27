@@ -1,6 +1,8 @@
 'use strict';
 const { streamChat, ProviderError } = require('./providers');
 const { createExecutor } = require('./tools');
+const { proxyFetch } = require('./http');
+const { createManager: createMcpManager } = require('./mcp');
 
 const MODE_TEXT = {
   Auto: 'Automatic mode: balanced and precise. Answer simple questions directly and use tools for file, command, web or project work.',
@@ -86,7 +88,11 @@ async function runAgent(opts) {
   const agentSettings = config.agentSettings || {};
   const mode = config.mode || agentSettings.mode || 'Auto';
   const maxSteps = Math.max(1, Math.min(30, Number(agentSettings.maxSteps) || 12));
-  const executor = createExecutor({ workspace, memory, requestApproval, emit: safeSend, settings: agentSettings, signal });
+  const mcpServers = Array.isArray(config.mcpServers) ? config.mcpServers : [];
+  const mcp = opts.mcp || (mcpServers.length ? createMcpManager(mcpServers, { fetch: proxyFetch }) : null);
+  let mcpSchemas = [];
+  if (mcp) { try { mcpSchemas = await mcp.schemas(); } catch {} }
+  const executor = createExecutor({ workspace, memory, requestApproval, emit: safeSend, settings: agentSettings, signal, mcp, mcpSchemas });
   const schemas = executor.schemas();
   const sys = buildSystemPrompt({
     mode, workspace, agentSettings, memories: config.memories, skills: config.skills,
@@ -158,6 +164,7 @@ async function runAgent(opts) {
     throw lastErr || new Error('Provider request failed.');
   };
 
+  try {
   safeSend({ type: 'status', text: 'Thinking…' });
 
   while (steps < maxSteps) {
@@ -199,6 +206,9 @@ async function runAgent(opts) {
     reasoning: reasoningAll.trim(), steps, usage: totalUsage, stopped: false,
     provider: activeProvider && activeProvider.id, model: activeProvider && activeProvider.model,
   };
+  } finally {
+    if (mcp) { try { await mcp.close(); } catch {} }
+  }
 }
 
 module.exports = { runAgent, buildSystemPrompt, trimMessages };

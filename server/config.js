@@ -78,6 +78,7 @@ const DEFAULT_CONFIG = {
   },
   cron: [],
   skills: [],
+  mcpServers: [],
   createdAt: null,
   updatedAt: null,
 };
@@ -118,6 +119,7 @@ function loadConfig() {
   if (!Array.isArray(cfg.providers)) cfg.providers = [];
   if (!Array.isArray(cfg.cron)) cfg.cron = [];
   if (!Array.isArray(cfg.skills)) cfg.skills = [];
+  if (!Array.isArray(cfg.mcpServers)) cfg.mcpServers = [];
   cfg.agent = { ...DEFAULT_AGENT, ...(cfg.agent || {}) };
   cfg.network = { ...DEFAULT_CONFIG.network, ...(cfg.network || {}) };
   cfg.local = { ...DEFAULT_CONFIG.local, ...(cfg.local || {}) };
@@ -408,6 +410,73 @@ function resolveProvider(providerId, model) {
   return p;
 }
 
+function normalizeMcpServer(input) {
+  const rawId = String(input.id || input.name || 'mcp').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+|-+$/g, '');
+  const id = rawId || 'mcp';
+  const transport = input.transport === 'stdio' ? 'stdio' : 'http';
+  const out = { id, name: String(input.name || id).trim().slice(0, 120) || id, transport, enabled: input.enabled !== false };
+  if (transport === 'http') {
+    const url = String(input.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) throw new Error('MCP URL must start with http:// or https://');
+    out.url = url;
+    const headers = {};
+    if (input.headers && typeof input.headers === 'object') {
+      for (const [k, v] of Object.entries(input.headers)) {
+        const key = String(k || '').trim();
+        if (!key) continue;
+        const val = String(v == null ? '' : v).trim();
+        if (val) headers[key] = val;
+      }
+    }
+    out.headers = headers;
+  } else {
+    const command = String(input.command || '').trim();
+    if (!command) throw new Error('MCP stdio command is required.');
+    out.command = command;
+    out.args = Array.isArray(input.args) ? input.args.map(String) : (String(input.args || '').match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(a => a.replace(/^"|"$/g, ''));
+    out.env = input.env && typeof input.env === 'object' ? input.env : {};
+  }
+  return out;
+}
+
+function redactMcpServer(s) {
+  const out = Object.assign({}, s);
+  if (out.headers && typeof out.headers === 'object') {
+    const h = {};
+    for (const [k, v] of Object.entries(out.headers)) h[k] = /authorization|token|key|secret|password/i.test(k) ? '••••••••' : v;
+    out.headers = h;
+  }
+  return out;
+}
+
+function upsertMcpServer(input) {
+  const cfg = loadConfig();
+  const existing = cfg.mcpServers.find(x => x.id === String(input.id || '').trim().toLowerCase());
+  const merged = Object.assign({}, existing || {}, input);
+  if (existing && existing.headers && input.headers && typeof input.headers === 'object') {
+    const h = Object.assign({}, existing.headers);
+    for (const [k, v] of Object.entries(input.headers)) {
+      if (String(v) === '••••••••' && existing.headers[k] != null) continue;
+      h[k] = v;
+    }
+    merged.headers = h;
+  }
+  const p = normalizeMcpServer(merged);
+  const idx = cfg.mcpServers.findIndex(x => x.id === p.id);
+  if (idx >= 0) cfg.mcpServers[idx] = p; else cfg.mcpServers.push(p);
+  saveConfig(cfg);
+  return redactMcpServer(p);
+}
+
+function removeMcpServer(id) {
+  const cfg = loadConfig();
+  const pid = String(id || '').trim().toLowerCase();
+  const before = cfg.mcpServers.length;
+  cfg.mcpServers = cfg.mcpServers.filter(x => x.id !== pid);
+  if (cfg.mcpServers.length !== before) saveConfig(cfg);
+  return cfg.mcpServers.length !== before;
+}
+
 function getTelegramToken() {
   return loadSecrets().telegram.token || '';
 }
@@ -432,6 +501,7 @@ module.exports = {
   ensureDirs, loadConfig, saveConfig, loadSecrets, saveSecrets,
   getServerToken, rotateServerToken, getProviderSecret, hydrateProvider, redactProvider,
   normalizeProviderInput, upsertProvider, removeProvider, setDefault, resolveProvider,
+  normalizeMcpServer, redactMcpServer, upsertMcpServer, removeMcpServer,
   getTelegramToken, setTelegramToken, maskSecret,
   makeConnectCode, createPairingToken, listPairingTokens, verifyServerToken, revokePairingToken, revokeAllPairingTokens,
   getOrCreatePairingToken, getOrCreateLocalPairingToken, writeDesktopConnectFile, removeDesktopConnectFile,

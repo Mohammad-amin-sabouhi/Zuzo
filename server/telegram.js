@@ -484,6 +484,7 @@ class TelegramBot {
           mode: cfg.agent.mode,
           memories,
           skills,
+          mcpServers: cfg.mcpServers || [],
           platform: 'telegram',
           agentSettings: { ...cfg.agent },
         },

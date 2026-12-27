@@ -32,6 +32,7 @@
       providers: [], skills: [], chatsExpanded: false, botsExpanded: false,
       desktop: { startup: false, tray: false },
       server: { url: 'http://127.0.0.1:8787', token: '', connected: false, autoConnect: false, name: '' },
+      mcpServers: [],
     };
   }
 
@@ -125,6 +126,29 @@
     s.server.name = safeStr(s.server.name, 120);
     s.server.connected = !!s.server.connected;
     s.server.autoConnect = !!s.server.autoConnect;
+    s.mcpServers = (Array.isArray(raw.mcpServers) ? raw.mcpServers : []).filter(x => x && typeof x === 'object').map(x => {
+      const transport = x.transport === 'stdio' ? 'stdio' : 'http';
+      const rawId = safeStr(x.id, 64).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+|-+$/g, '');
+      const id = rawId || ('mcp_' + Math.random().toString(36).slice(2, 8));
+      const out = { id, name: safeStr(x.name, 120) || id, transport, enabled: x.enabled !== false };
+      if (transport === 'http') {
+        out.url = safeStr(x.url, 1000);
+        const h = {};
+        if (x.headers && typeof x.headers === 'object') {
+          for (const [k, v] of Object.entries(x.headers)) { const kk = safeStr(k, 100).trim(); if (kk) h[kk] = safeStr(v, 4000); }
+        }
+        out.headers = h;
+      } else {
+        out.command = safeStr(x.command, 1000);
+        out.args = Array.isArray(x.args) ? x.args.map(a => safeStr(a, 500)) : [];
+        const env = {};
+        if (x.env && typeof x.env === 'object') {
+          for (const [k, v] of Object.entries(x.env)) { const kk = safeStr(k, 100).trim(); if (kk) env[kk] = safeStr(v, 2000); }
+        }
+        out.env = env;
+      }
+      return out;
+    });
     s.appearance = Object.assign({ accent: '#1d9bf0', charColor: '#f5f2ef', iconStyle: 'default', chatBg: 'none', chatBgImage: '', chatBgDim: 0.34, themePreset: 'default', chatBgBlur: 0, chatBgFit: 'cover', chatBgFluted: false }, raw.appearance || {});
     s.appearance.accent = safeColor(s.appearance.accent, '#1d9bf0');
     s.appearance.charColor = safeColor(s.appearance.charColor, '#f5f2ef');
@@ -213,6 +237,15 @@
       if (HASZ) {
         ls.providers = (S.providers || []).map(p => ({ ...p, apiKey: '' }));
         if (ls.mouse) ls.mouse = { ...ls.mouse, apiKey: '' };
+        if (Array.isArray(ls.mcpServers)) ls.mcpServers = ls.mcpServers.map(s => {
+          const c = { ...s };
+          if (c.headers && typeof c.headers === 'object') {
+            const h = {};
+            for (const [k, v] of Object.entries(c.headers)) h[k] = /authorization|token|key|secret|password/i.test(k) ? '' : v;
+            c.headers = h;
+          }
+          return c;
+        });
       }
       localStorage.setItem(LS_KEY, JSON.stringify(ls));
     } catch (e) {}

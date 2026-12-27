@@ -52,6 +52,7 @@ class CronScheduler {
           mode: cfg.agent.mode,
           memories,
           skills,
+          mcpServers: cfg.mcpServers || [],
           platform: 'cron',
           agentSettings: { ...cfg.agent, autoApproveCommands: false },
         },

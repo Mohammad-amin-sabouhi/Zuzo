@@ -9,6 +9,7 @@ const api = {
   providerChatOnce: (provider, messages, opts) => ipcRenderer.invoke('provider:chatOnce', { provider, messages, opts }),
   providerTest: (provider) => ipcRenderer.invoke('provider:test', provider),
   providerModels: (provider) => ipcRenderer.invoke('provider:models', provider),
+  mcpTest: (server) => ipcRenderer.invoke('mcp:test', server),
   liveTranscribe: (provider, audio, mime, language) => ipcRenderer.invoke('live:transcribe', { provider, audio, mime, language }),
   liveSpeak: (provider, text, voice) => ipcRenderer.invoke('live:speak', { provider, text, voice }),
   listDir: (root, rel, depth) => ipcRenderer.invoke('fs:listDir', { root, rel, depth }),

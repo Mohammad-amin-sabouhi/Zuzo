@@ -120,7 +120,7 @@ async function runShell(command, cwd, timeoutSec, signal) {
   });
 }
 
-function createExecutor({ workspace, memory, requestApproval, emit, settings, signal }) {
+function createExecutor({ workspace, memory, requestApproval, emit, settings, signal, mcp, mcpSchemas }) {
   const ws = path.resolve(workspace || '.');
   const cfg = settings || {};
   const exec = async (name, args) => {
@@ -272,7 +272,10 @@ function createExecutor({ workspace, memory, requestApproval, emit, settings, si
           return `محتوای ${current}:\n` + truncate(text, 8000);
         } finally { clearTimeout(t); }
       }
-      default: throw new Error('ابزار ناشناخته: ' + name);
+      default: {
+        if (mcp && typeof name === 'string' && name.startsWith('mcp__')) return await mcp.call(name, args);
+        throw new Error('ابزار ناشناخته: ' + name);
+      }
     }
   };
 
@@ -286,7 +289,9 @@ function createExecutor({ workspace, memory, requestApproval, emit, settings, si
       if (n === 'run_command' && cfg.terminalEnabled === false) return false;
       return true;
     });
-    return cfg.toolsEnabled === false ? [] : list;
+    if (cfg.toolsEnabled === false) return [];
+    if (cfg.mcpEnabled !== false && Array.isArray(mcpSchemas) && mcpSchemas.length) return list.concat(mcpSchemas);
+    return list;
   };
   return exec;
 }

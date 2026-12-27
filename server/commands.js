@@ -12,6 +12,7 @@ const CLI_COMMANDS = [
   { cmd: 'zuzo-server providers', desc: 'List, add, test or remove model providers' },
   { cmd: 'zuzo-server models', desc: 'List, pull or delete local Ollama models' },
   { cmd: 'zuzo-server telegram', desc: 'Step-by-step Telegram bot setup wizard' },
+  { cmd: 'zuzo-server mcp', desc: 'Add, test, enable or remove MCP servers (HTTP, stdio, Box by Simular)' },
   { cmd: 'zuzo-server agent', desc: 'Chat with the agent directly in the terminal' },
   { cmd: 'zuzo-server config', desc: 'Show or change server settings' },
   { cmd: 'zuzo-server doctor', desc: 'Check configuration, providers, Telegram and local services' },

@@ -1,6 +1,7 @@
 'use strict';
 const { streamChat, ProviderError } = require('./providers');
 const { createExecutor } = require('./tools');
+const { createManager: createMcpManager } = require('./mcp');
 
 const MODE_TEXT = {
   Auto: 'حالت خودکار: متعادل و دقیق. کارهای ساده را مستقیم پاسخ بده و برای کارهای فایل/دستور از ابزارها استفاده کن.',
@@ -62,7 +63,11 @@ async function runAgent(opts) {
   const agentSettings = config.agentSettings || {};
   const mode = config.mode || 'Auto';
   const maxSteps = Math.max(1, Math.min(30, Number(agentSettings.maxSteps) || 12));
-  const executor = createExecutor({ workspace, memory, requestApproval, emit: send, settings: agentSettings, signal });
+  const mcpServers = Array.isArray(config.mcpServers) ? config.mcpServers : [];
+  const mcp = mcpServers.length ? createMcpManager(mcpServers) : null;
+  let mcpSchemas = [];
+  if (mcp) { try { mcpSchemas = await mcp.schemas(); } catch {} }
+  const executor = createExecutor({ workspace, memory, requestApproval, emit: send, settings: agentSettings, signal, mcp, mcpSchemas });
   const schemas = executor.schemas();
   const sys = buildSystemPrompt({
     mode, workspace, agentSettings, memories: config.memories, skills: config.skills,
@@ -75,10 +80,10 @@ async function runAgent(opts) {
   let totalUsage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
   const lastUser = [...(messages || [])].reverse().find(m => m && m.role === 'user');
   const lastText = lastUser ? (typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content || '')) : '';
-  const needsTools = /(فایل|پوشه|کد|برنامه|پروژه|دستور|ترمینال|شل|اجرا|بساز|درست|تغییر|ویرایش|حذف|اضافه|نصب|باز کن|بخوان|بنویس|جستجو|جست‌وجو|وب|سایت|لینک|دانلود|ذخیره|file|folder|code|command|terminal|shell|run|build|create|edit|write|read|search|web|http|url|install|project|fix|bug)/i.test(lastText);
+  const needsTools = /(فایل|پوشه|کد|برنامه|پروژه|دستور|ترمینال|شل|اجرا|بساز|درست|تغییر|ویرایش|حذف|اضافه|نصب|باز کن|بخوان|بنویس|جستجو|جست‌وجو|وب|سایت|لینک|دانلود|ذخیره|ابزار|file|folder|code|command|terminal|shell|run|build|create|edit|write|read|search|web|http|url|install|project|fix|bug|mcp|box|tool)/i.test(lastText);
   const fastChatCfg = agentSettings.fastChat !== undefined ? agentSettings.fastChat : config.fastChat;
   const fastChat = fastChatCfg !== false && lastText.length < 140 && !needsTools;
-  let toolsAllowed = schemas.length > 0 && !fastChat;
+  let toolsAllowed = schemas.length > 0 && (!fastChat || mcpSchemas.length > 0);
   let tools = toolsAllowed ? schemas : undefined;
 
   const callModel = async () => {
@@ -105,6 +110,7 @@ async function runAgent(opts) {
     }
   };
 
+  try {
   send({ type: 'status', text: 'در حال فکر کردن…' });
 
   while (steps < maxSteps) {
@@ -138,6 +144,9 @@ async function runAgent(opts) {
     send({ type: 'status', text: 'در حال ادامه کار…' });
   }
   return { text: (collected.trim() + `\n\n[به سقف ${maxSteps} مرحله رسید. اگر کار ادامه دارد بگو «ادامه بده».]`).trim(), reasoning: reasoningAll.trim(), steps, usage: totalUsage, stopped: false };
+  } finally {
+    if (mcp) { try { await mcp.close(); } catch {} }
+  }
 }
 
 module.exports = { runAgent, buildSystemPrompt };

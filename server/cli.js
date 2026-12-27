@@ -13,6 +13,7 @@ const { runAgent } = require('./agent');
 const { getHelpText, CLI_COMMANDS, AGENT_COMMANDS } = require('./commands');
 const log = require('./logger');
 const network = require('./network');
+const mcpmod = require('./mcp');
 
 const useColor = !process.env.NO_COLOR && process.stdout.isTTY;
 const C = useColor ? {
@@ -669,7 +670,7 @@ async function agentChat(opts = {}) {
         provider: currentProvider,
         messages: session.messages.map(m => ({ role: m.role, content: m.content })),
         workspace: session.workspace || cfg.workspace,
-        config: { mode: cfg.agent.mode, memories: sessions.readAllMemory(), skills: sessions.listSkills(), platform: 'cli', agentSettings: { ...cfg.agent } },
+        config: { mode: cfg.agent.mode, memories: sessions.readAllMemory(), skills: sessions.listSkills(), mcpServers: cfg.mcpServers || [], platform: 'cli', agentSettings: { ...cfg.agent } },
         send, requestApproval, memory: { append: (fact) => sessions.appendMemory(fact) }, signal: ctrl.signal,
       });
       if (wrote) process.stdout.write('\n');
@@ -809,6 +810,63 @@ async function statusCommand() {
   line(`  API token: ${cfgmod.maskSecret(cfgmod.getServerToken())} (use "zuzo-server token" to show)`);
 }
 
+async function mcpMenu() {
+  while (true) {
+    const cfg = cfgmod.loadConfig();
+    title('MCP servers');
+    const list = cfg.mcpServers || [];
+    if (!list.length) info('No MCP servers configured.');
+    else list.forEach((s, i) => line(`  ${i + 1}. ${s.name || s.id} [${s.id}] ${s.enabled === false ? '(off)' : ''} — ${s.transport === 'stdio' ? ((s.command || '') + ' ' + (s.args || []).join(' ')) : (s.url || '')}`));
+    line('');
+    line('  1. Add HTTP server (Streamable)');
+    line('  2. Add Box by Simular preset');
+    line('  3. Add stdio server');
+    line('  4. Test a server');
+    line('  5. Enable/disable a server');
+    line('  6. Remove a server');
+    line('  0. Back');
+    const ch = await ask('Choose', '0');
+    if (ch === '0' || ch === 'q' || ch === 'exit') break;
+    if (ch === '1' || ch === '2' || ch === '3') {
+      const isBox = ch === '2';
+      const isStdio = ch === '3';
+      const id = await ask('Server id', isBox ? 'box' : '');
+      if (!id) { err('Server id is required.'); continue; }
+      const name = await ask('Name', isBox ? 'Box by Simular' : id);
+      if (isStdio) {
+        const command = await ask('Command', 'npx');
+        const args = await ask('Arguments (space separated)', '');
+        cfgmod.upsertMcpServer({ id, name, transport: 'stdio', command, args: (args.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(a => a.replace(/^"|"$/g, '')), enabled: true });
+      } else {
+        const url = await ask('URL', isBox ? 'https://mcp.box.simular.ai/mcp' : '');
+        const token = await ask(isBox ? 'Personal key from https://box.simular.ai/access (optional)' : 'Bearer token (optional)', '');
+        const headers = {};
+        if (token) headers.Authorization = /^Bearer\s+/i.test(token) ? token : 'Bearer ' + token;
+        cfgmod.upsertMcpServer({ id, name, transport: 'http', url, headers, enabled: true });
+      }
+      ok('MCP server saved.');
+    } else if (ch === '4') {
+      const id = await ask('Server id', '');
+      const s = (cfg.mcpServers || []).find(x => x.id === id);
+      if (!s) { err('Not found.'); continue; }
+      info('Testing…');
+      const r = await mcpmod.testServer(s, { fetch: proxyFetch });
+      if (r.ok) ok(`OK — ${r.tools.length} tool(s): ${r.tools.map(t => t.name).join(', ')}`);
+      else err('Failed: ' + r.error);
+    } else if (ch === '5') {
+      const id = await ask('Server id', '');
+      const s = (cfg.mcpServers || []).find(x => x.id === id);
+      if (!s) { err('Not found.'); continue; }
+      cfgmod.upsertMcpServer({ ...s, enabled: s.enabled === false });
+      ok('Updated.');
+    } else if (ch === '6') {
+      const id = await ask('Server id', '');
+      const removed = cfgmod.removeMcpServer(id);
+      if (removed) ok('Removed.'); else err('Not found.');
+    }
+  }
+}
+
 async function mainMenu() {
   banner();
   while (true) {
@@ -824,6 +882,7 @@ async function mainMenu() {
     line('  9. Commands & help');
     line(' 10. Desktop connection (create code)');
     line(' 11. Network & public address');
+    line(' 12. MCP servers');
     line('  0. Exit');
     line('');
     const ch = await ask('Choose', '0');
@@ -840,6 +899,7 @@ async function mainMenu() {
       else if (ch === '9') { line(getHelpText()); }
       else if (ch === '10') { await pairCommand({}); }
       else if (ch === '11') { await networkCommand({}); }
+      else if (ch === '12') await mcpMenu();
       else warn('Unknown option.');
     } catch (e) {
       if (e && e.name === 'AbortError') warn('Cancelled.');
@@ -853,5 +913,5 @@ async function mainMenu() {
 module.exports = {
   banner, mainMenu, serveCommand, setupWizard, providersMenu, addProviderWizard, ensureProvider,
   modelsMenu, telegramMenu, telegramWizard, agentChat, configMenu, doctor,
-  statusCommand, printProviders, pairCommand, setupAuto, networkCommand, ask, askYesNo, closeRl,
+  statusCommand, printProviders, pairCommand, setupAuto, networkCommand, mcpMenu, ask, askYesNo, closeRl,
 };

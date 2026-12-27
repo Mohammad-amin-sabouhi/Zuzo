@@ -1356,12 +1356,12 @@
     applyAppearance();
     applyPluginUI();
     bindSidePanelChrome();
-    /* background layer for chat/home */
-    const main = $('#main');
-    if (main && !main.querySelector('#zz-chat-bg')) {
-      const layer = document.createElement('div'); layer.id = 'zz-chat-bg'; main.insertBefore(layer, main.firstChild);
+    /* background layer behind the whole app so the glass sidebar blurs it too */
+    const app = $('#app');
+    if (app && !app.querySelector('#zz-chat-bg')) {
+      const layer = document.createElement('div'); layer.id = 'zz-chat-bg'; app.insertBefore(layer, app.firstChild);
     }
-    const bgLayer = main && main.querySelector('#zz-chat-bg');
+    const bgLayer = app && app.querySelector('#zz-chat-bg');
     if (bgLayer && !bgLayer.querySelector('#zz-fluted')) { const fl = document.createElement('div'); fl.id = 'zz-fluted'; bgLayer.appendChild(fl); }
     /* sidebar live row */
     const nl = $('#nav-live');

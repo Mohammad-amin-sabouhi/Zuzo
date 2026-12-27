@@ -296,6 +296,9 @@ function go(page){
   else tb.style.display='none';
   $('#home-model-name').textContent=modelName(S.settings.defaultProvider||S.mode);
   $('#chat-model-name').textContent=modelName(chat?.provider||S.settings.defaultProvider||S.mode);
+  const navMap={library:'nav-library',live:'nav-live',mouse:'nav-mouse'};
+  Object.entries(navMap).forEach(([p,id])=>{ const el=$('#'+id); if(el) el.classList.toggle('active', p===page); });
+  const nc=$('#new-chat-btn'); if(nc) nc.classList.toggle('active', page==='home'||page==='chat');
   renderSidebar(); closeMobileSidebar();
 }
 

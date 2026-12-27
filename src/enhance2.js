@@ -105,6 +105,127 @@
     });
   };
 
+  function mcpModal(editS, onChange) {
+    const isEn = S.settings.lang === 'English';
+    const L = (fa, en) => isEn ? en : fa;
+    const d = Object.assign({ id: '', name: '', transport: 'http', url: '', headers: {}, command: '', args: [], env: {}, enabled: true }, editS ? JSON.parse(JSON.stringify(editS)) : {});
+    const authKey = Object.keys(d.headers || {}).find(k => /^authorization$/i.test(k)) || 'Authorization';
+    const authVal = (d.headers && d.headers[authKey]) || '';
+    const token = String(authVal).replace(/^Bearer\s+/i, '');
+    const extraHeaders = Object.entries(d.headers || {}).filter(([k]) => !/^authorization$/i.test(k)).map(([k, v]) => k + ': ' + v).join('\n');
+    const envText = Object.entries(d.env || {}).map(([k, v]) => k + '=' + v).join('\n');
+    const argsText = Array.isArray(d.args) ? d.args.join(' ') : '';
+    openModal(
+      '<div class="m-hd"><h3>' + (editS ? L('ویرایش سرور MCP', 'Edit MCP server') : L('افزودن سرور MCP', 'Add MCP server')) + '</h3><button class="sb-icon" id="mcp-x" style="width:30px;height:30px">' + IC.x + '</button></div>' +
+      '<div class="m-bd">' +
+        '<p style="margin-bottom:4px">' + L('سرورهای MCP ابزارهای بیرونی را با پروتکل Model Context Protocol به ایجنت وصل می‌کنند. HTTP (Streamable) و stdio پشتیبانی می‌شوند.', 'MCP servers connect external tools to the agent using the Model Context Protocol. Streamable HTTP and stdio are supported.') + '</p>' +
+        '<label class="fld">' + L('نام سرور', 'Server name') + '</label>' +
+        '<input class="inp" id="mcp-name" dir="auto" placeholder="' + L('مثلاً Box by Simular', 'e.g. Box by Simular') + '" value="' + esc(d.name) + '">' +
+        '<label class="fld">' + L('نوع اتصال', 'Transport') + '</label>' +
+        '<select class="inp" id="mcp-transport"><option value="http"' + (d.transport !== 'stdio' ? ' selected' : '') + '>HTTP (Streamable)</option><option value="stdio"' + (d.transport === 'stdio' ? ' selected' : '') + '>' + L('stdio (دستور محلی)', 'stdio (local command)') + '</option></select>' +
+        '<div id="mcp-http-fields">' +
+          '<label class="fld">' + L('آدرس سرور MCP', 'MCP server URL') + '</label>' +
+          '<input class="inp mono-inp" id="mcp-url" dir="ltr" placeholder="https://mcp.box.simular.ai/mcp" value="' + esc(d.url) + '">' +
+          '<label class="fld">' + L('توکن / کلید شخصی', 'Token / personal key') + ' <span style="color:var(--text-3);font-weight:400">' + L('(اختیاری — به‌صورت Authorization: Bearer ارسال می‌شود)', '(optional — sent as Authorization: Bearer)') + '</span></label>' +
+          '<div class="cred-box"><input class="inp mono-inp" id="mcp-token" dir="ltr" type="password" placeholder="personal key" value="' + esc(token) + '" autocomplete="off"><button type="button" class="eye" id="mcp-eye">' + IC.eye + '</button></div>' +
+          '<label class="fld">' + L('هدرهای اضافه', 'Extra headers') + ' <span style="color:var(--text-3);font-weight:400">' + L('(هر خط Key: Value)', '(one Key: Value per line)') + '</span></label>' +
+          '<textarea class="inp mono-inp" id="mcp-headers" dir="ltr" placeholder="X-Custom: value" style="min-height:64px">' + esc(extraHeaders) + '</textarea>' +
+          '<div class="zz-hint" style="margin-top:6px">' + L('برای Box by Simular کلید شخصی را از', 'For Box by Simular, create a personal key at') + ' <a href="#" id="mcp-box-link">box.simular.ai/access</a> ' + L('بساز و اینجا بگذار.', 'and paste it here.') + '</div>' +
+        '</div>' +
+        '<div id="mcp-stdio-fields" style="display:none">' +
+          '<label class="fld">' + L('دستور اجرا', 'Command') + '</label>' +
+          '<input class="inp mono-inp" id="mcp-command" dir="ltr" placeholder="npx" value="' + esc(d.command) + '">' +
+          '<label class="fld">' + L('آرگومان‌ها', 'Arguments') + ' <span style="color:var(--text-3);font-weight:400">' + L('(با فاصله جدا کن)', '(space separated)') + '</span></label>' +
+          '<input class="inp mono-inp" id="mcp-args" dir="ltr" placeholder="-y @modelcontextprotocol/server-filesystem C:\\path" value="' + esc(argsText) + '">' +
+          '<label class="fld">' + L('متغیرهای محیطی', 'Environment variables') + ' <span style="color:var(--text-3);font-weight:400">' + L('(هر خط KEY=VALUE)', '(one KEY=VALUE per line)') + '</span></label>' +
+          '<textarea class="inp mono-inp" id="mcp-env" dir="ltr" placeholder="API_KEY=..." style="min-height:64px">' + esc(envText) + '</textarea>' +
+        '</div>' +
+        '<div id="mcp-status" class="zz-hint"></div>' +
+      '</div>' +
+      '<div class="m-ft">' +
+        '<button class="btn ghost" id="mcp-test">' + L('تست اتصال', 'Test connection') + '</button>' +
+        '<button class="btn primary" id="mcp-ok">' + (editS ? L('ذخیره', 'Save') : L('افزودن', 'Add')) + '</button>' +
+      '</div>', m => {
+      const $m = s => $(s, m);
+      const syncTransport = () => {
+        const isStdio = $m('#mcp-transport').value === 'stdio';
+        $m('#mcp-http-fields').style.display = isStdio ? 'none' : '';
+        $m('#mcp-stdio-fields').style.display = isStdio ? '' : 'none';
+      };
+      syncTransport();
+      $m('#mcp-transport').onchange = syncTransport;
+      $m('#mcp-x').onclick = closeModal;
+      $m('#mcp-eye').onclick = () => { const k = $m('#mcp-token'); k.type = k.type === 'password' ? 'text' : 'password'; };
+      const bl = $m('#mcp-box-link'); if (bl) bl.onclick = (e) => { e.preventDefault(); if (HASZ) Z.openExternal('https://box.simular.ai/access'); };
+      const parseLines = (txt, sep) => {
+        const out = {};
+        String(txt || '').split(/\r?\n/).forEach(line => {
+          const i = line.indexOf(sep);
+          if (i <= 0) return;
+          const k = line.slice(0, i).trim();
+          const v = line.slice(i + 1).trim();
+          if (k) out[k] = v;
+        });
+        return out;
+      };
+      const collect = () => {
+        const transport = $m('#mcp-transport').value === 'stdio' ? 'stdio' : 'http';
+        const name = $m('#mcp-name').value.trim() || (transport === 'stdio' ? L('MCP stdio', 'MCP stdio') : L('سرور MCP', 'MCP server'));
+        const out = { name, transport, enabled: d.enabled !== false };
+        if (transport === 'http') {
+          out.url = $m('#mcp-url').value.trim();
+          const headers = parseLines($m('#mcp-headers').value, ':');
+          const tok = $m('#mcp-token').value.trim();
+          if (tok) headers.Authorization = /^Bearer\s+/i.test(tok) ? tok : 'Bearer ' + tok;
+          out.headers = headers;
+        } else {
+          out.command = $m('#mcp-command').value.trim();
+          const argRaw = $m('#mcp-args').value.trim();
+          out.args = argRaw ? (argRaw.match(/(?:[^\s"]+|"[^"]*")+/g) || []).map(a => a.replace(/^"|"$/g, '')) : [];
+          out.env = parseLines($m('#mcp-env').value, '=');
+        }
+        return out;
+      };
+      const status = t => { $m('#mcp-status').textContent = t || ''; };
+      $m('#mcp-test').onclick = async () => {
+        if (!HASZ) { status(L('فقط در نسخه دسکتاپ', 'Desktop app only')); return; }
+        const c = collect();
+        if (c.transport === 'http' && !c.url) { status(L('آدرس سرور را وارد کن', 'Enter the server URL')); return; }
+        if (c.transport === 'stdio' && !c.command) { status(L('دستور اجرا را وارد کن', 'Enter the command')); return; }
+        const btn = $m('#mcp-test'); btn.textContent = L('در حال تست…', 'Testing…'); btn.disabled = true; status(L('در حال اتصال به سرور MCP…', 'Connecting to MCP server…'));
+        try {
+          const r = await Z.mcpTest(c);
+          if (r && r.ok) {
+            const tools = r.tools || [];
+            status(L('اتصال موفق ✓ — ', 'Connection OK ✓ — ') + tools.length + L(' ابزار: ', ' tools: ') + tools.map(t => t.name).join(', '));
+            toast(L('اتصال MCP موفق بود ✓', 'MCP connection OK ✓'));
+          } else {
+            const msg = (r && r.error) || L('اتصال برقرار نشد', 'Connection failed');
+            status(L('خطا: ', 'Error: ') + msg); toast(L('خطا: ', 'Error: ') + msg);
+          }
+        } catch (e) { status(L('خطا: ', 'Error: ') + (e.message || String(e))); toast(L('خطا: ', 'Error: ') + (e.message || String(e))); }
+        btn.textContent = L('تست اتصال', 'Test connection'); btn.disabled = false;
+      };
+      $m('#mcp-ok').onclick = () => {
+        const c = collect();
+        if (c.transport === 'http' && !/^https?:\/\//i.test(c.url || '')) { toast(L('آدرس باید با http:// یا https:// شروع شود', 'URL must start with http:// or https://')); return; }
+        if (c.transport === 'stdio' && !c.command) { toast(L('دستور اجرا لازم است', 'Command is required')); return; }
+        const baseId = (editS && editS.id) || String(c.name).toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || ('mcp_' + Date.now().toString(36));
+        let id = baseId; let n = 2;
+        while (!editS && (S.mcpServers || []).some(s => s.id === id)) { id = baseId + '-' + n++; }
+        const item = Object.assign({ id }, c);
+        if (editS) {
+          const idx = (S.mcpServers || []).findIndex(s => s.id === editS.id);
+          if (idx >= 0) S.mcpServers[idx] = item; else (S.mcpServers = S.mcpServers || []).push(item);
+        } else {
+          S.mcpServers = S.mcpServers || [];
+          S.mcpServers.push(item);
+        }
+        save(); closeModal(); onChange && onChange(); toast(editS ? L('سرور MCP ذخیره شد', 'MCP server saved') : L('سرور MCP اضافه شد', 'MCP server added'));
+      };
+    });
+  }
+
   /* ============================================================
      settings
   ============================================================ */
@@ -124,6 +245,7 @@
     { k: 'skills', label: 'اسکیل‌ها', icon: 'star' },
     { group: 'سرور و اتصال' },
     { k: 'server', label: 'سرور Zuzo', icon: 'globe' },
+    { k: 'mcp', label: 'سرورهای MCP', icon: 'plug' },
     { group: 'سیستم و داده' },
     { k: 'hardware', label: 'سخت‌افزار و مدل لوکال', icon: 'hardware' },
     { k: 'data', label: 'داده و پشتیبان‌گیری', icon: 'lib' },
@@ -135,7 +257,6 @@
     { group: 'به زودی' },
     { k: 'gateway', label: 'کانال‌ها و Gateway', icon: 'globe', soon: true },
     { k: 'cron', label: 'کارهای زمان‌بندی‌شده', icon: 'clock', soon: true },
-    { k: 'mcp', label: 'سرورهای MCP', icon: 'plug', soon: true },
   ];
   const NAV_ICON = {
     gear: IC.gear, chat: IC.bot || IC.botIcon, bot: IC.bot, tools: IC.tools, folder: IC.folder, brain: IC.brain, star: IC.star,
@@ -151,6 +272,8 @@
 
   let memoryTab = 'MEMORY.md';
   let memoryText = null;
+  let mcpStatus = {};
+  let mcpTools = {};
 
   function sectionHTML(k) {
     const a = S.settings.agent;
@@ -424,7 +547,36 @@
     }
     if (k === 'gateway') return card('کانال‌ها و Gateway', '', soonRow('تلگرام', 'اتصال ربات تلگرام به ایجنت') + soonRow('دیسکورد', 'اتصال ربات دیسکورد') + soonRow('WhatsApp', 'اتصال پیام‌رسان واتساپ') + soonRow('Slack', 'اتصال ورک‌اسپیس اسلک') + soonRow('Email', 'خواندن و ارسال ایمیل') + soonRow('سرور Gateway', 'دریافت پیام از کانال‌های بیرونی'));
     if (k === 'cron') return card('کارهای زمان‌بندی‌شده', '', soonRow('اجرای زمان‌بندی‌شده', 'مثلاً هر روز صبح خلاصه اخبار یا پشتیبان‌گیری') + soonRow('یادآور', 'یادآوری کارها در زمان مشخص'));
-    if (k === 'mcp') return card('سرورهای MCP', '', soonRow('افزودن سرور MCP', 'اتصال ابزارهای بیرونی با پروتکل Model Context Protocol') + soonRow('ابزارهای MCP', 'استفاده ایجنت از ابزارهای سرورهای متصل'));
+    if (k === 'mcp') {
+      const isEn = S.settings.lang === 'English';
+      const L = (fa, en) => isEn ? en : fa;
+      const list = Array.isArray(S.mcpServers) ? S.mcpServers : [];
+      const rows = list.length ? list.map(s => {
+        const st = mcpStatus[s.id];
+        const tools = mcpTools[s.id];
+        const target = s.transport === 'stdio' ? ((s.command || '') + ' ' + ((s.args || []).join(' '))) : (s.url || '');
+        return '<div class="zz-row" style="align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+          '<div class="inf" style="min-width:220px;flex:1">' +
+            '<div class="n">' + esc(s.name || s.id) + ' <span class="zz-badge ' + (s.enabled !== false ? 'ok' : '') + '">' + (s.enabled !== false ? L('فعال', 'Enabled') : L('خاموش', 'Off')) + '</span>' + (st ? ' <span class="zz-badge ' + (st.ok ? 'ok' : '') + '">' + (st.ok ? L('متصل', 'Connected') : L('خطا', 'Error')) + '</span>' : '') + '</div>' +
+            '<div class="d" dir="ltr" style="text-align:right;word-break:break-all">' + esc(target) + '</div>' +
+            (st && !st.ok ? '<div class="zz-hint" style="color:#f87171">' + esc(st.error || '') + '</div>' : '') +
+            (tools && tools.length ? '<div class="zz-hint" style="margin-top:6px">' + tools.map(t => '<span class="zz-badge" style="margin:2px" title="' + esc(t.description || '') + '">' + esc(t.name) + '</span>').join('') + '</div>' : '') +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+            '<button class="btn ghost" data-mcp-test="' + esc(s.id) + '">' + L('تست', 'Test') + '</button>' +
+            '<button class="btn ghost" data-mcp-tools="' + esc(s.id) + '">' + L('ابزارها', 'Tools') + '</button>' +
+            '<button class="btn ghost" data-mcp-edit="' + esc(s.id) + '">' + L('ویرایش', 'Edit') + '</button>' +
+            '<button class="btn ghost" data-mcp-toggle="' + esc(s.id) + '">' + (s.enabled !== false ? L('خاموش', 'Disable') : L('روشن', 'Enable')) + '</button>' +
+            '<button class="btn ghost" data-mcp-del="' + esc(s.id) + '">' + L('حذف', 'Delete') + '</button>' +
+          '</div>' +
+        '</div>';
+      }).join('') : '<div class="zz-hint">' + L('هنوز سرور MCP اضافه نشده. با دکمه «افزودن سرور» یا پریست Box شروع کن.', 'No MCP servers yet. Use “Add MCP server” or the Box preset to get started.') + '</div>';
+      return card(L('سرورهای MCP', 'MCP servers'), L('اتصال ابزارهای بیرونی با پروتکل Model Context Protocol؛ ابزارهای سرورهای فعال به‌صورت خودکار در اختیار ایجنت قرار می‌گیرند', 'Connect external tools with the Model Context Protocol. Tools from enabled servers are automatically available to the agent.'), '' +
+        '<div class="zz-row"><button class="btn primary" id="zz-mcp-add">' + L('افزودن سرور MCP', 'Add MCP server') + '</button><button class="btn ghost" id="zz-mcp-box">' + L('افزودن Box (Simular)', 'Add Box (Simular)') + '</button><button class="btn ghost" id="zz-mcp-test-all">' + L('تست همه', 'Test all') + '</button><span class="zz-hint" id="zz-mcp-msg"></span></div>' +
+        '<div class="zz-row" style="display:block"><div class="zz-hint">' + L('Box by Simular: آدرس', 'Box by Simular: URL') + ' <code dir="ltr">https://mcp.box.simular.ai/mcp</code> ' + L('با هدر', 'with header') + ' <code dir="ltr">Authorization: Bearer &lt;personal key&gt;</code>. ' + L('کلید شخصی را از', 'Create a personal key at') + ' <a href="#" id="zz-mcp-box-link">box.simular.ai/access</a> ' + L('بساز.', 'and paste it here.') + '</div></div>' +
+        rows
+      );
+    }
     if (k === 'plugins') {
       const pl = Object.assign({ web: true, memory: true, voice: true, files: true }, S.plugins || {});
       const prow = (id, n, d) => `<div class="zz-row zz-plugin" data-plugin="${id}" style="cursor:pointer"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><button class="tgl ${pl[id] !== false ? 'on' : ''}" aria-label="کلید"></button></div>`;
@@ -754,6 +906,50 @@
         try { await Z.serverTelegramStop(); if (tgMsg) tgMsg.textContent = L('ربات متوقف شد.','Bot stopped.'); refreshServer(); } catch (e) { if (tgMsg) tgMsg.textContent = L('خطا: ','Error: ') + (e.message || String(e)); }
       };
       refreshServer();
+    }
+
+    if (focusSection === 'mcp') {
+      const isEn = S.settings.lang === 'English';
+      const L = (fa, en) => isEn ? en : fa;
+      const msg = q('#zz-mcp-msg');
+      const list = () => Array.isArray(S.mcpServers) ? S.mcpServers : [];
+      const find = id => list().find(s => s.id === id);
+      const runTest = async (s, withTools) => {
+        if (!HASZ) { toast(L('فقط در نسخه دسکتاپ', 'Desktop app only')); return; }
+        if (msg) msg.textContent = L('در حال تست اتصال…', 'Testing connection…');
+        try {
+          const r = await Z.mcpTest(s);
+          if (r && r.ok) {
+            mcpStatus[s.id] = { ok: true, tools: r.tools || [] };
+            if (withTools) mcpTools[s.id] = r.tools || [];
+            toast(L('اتصال موفق بود ✓', 'Connection OK ✓'));
+          } else {
+            mcpStatus[s.id] = { ok: false, error: (r && r.error) || L('اتصال برقرار نشد', 'Connection failed') };
+            toast(L('خطا: ', 'Error: ') + mcpStatus[s.id].error);
+          }
+        } catch (e) {
+          mcpStatus[s.id] = { ok: false, error: e.message || String(e) };
+          toast(L('خطا: ', 'Error: ') + mcpStatus[s.id].error);
+        }
+        if (msg) msg.textContent = '';
+        renderSettings('mcp');
+      };
+      const add = q('#zz-mcp-add'); if (add) add.onclick = () => mcpModal(null, () => renderSettings('mcp'));
+      const box = q('#zz-mcp-box'); if (box) box.onclick = () => mcpModal({ name: 'Box by Simular', id: 'box', transport: 'http', url: 'https://mcp.box.simular.ai/mcp', headers: {}, enabled: true }, () => renderSettings('mcp'));
+      const bl = q('#zz-mcp-box-link'); if (bl) bl.onclick = (e) => { e.preventDefault(); if (HASZ) Z.openExternal('https://box.simular.ai/access'); };
+      const all = q('#zz-mcp-test-all'); if (all) all.onclick = async () => { for (const s of list()) { if (s.enabled === false) continue; await runTest(s, false); } };
+      $$('[data-mcp-test]', body).forEach(b => b.onclick = () => { const s = find(b.dataset.mcpTest); if (s) runTest(s, false); });
+      $$('[data-mcp-tools]', body).forEach(b => b.onclick = () => { const s = find(b.dataset.mcpTools); if (s) runTest(s, true); });
+      $$('[data-mcp-edit]', body).forEach(b => b.onclick = () => { const s = find(b.dataset.mcpEdit); if (s) mcpModal(s, () => renderSettings('mcp')); });
+      $$('[data-mcp-toggle]', body).forEach(b => b.onclick = () => { const s = find(b.dataset.mcpToggle); if (!s) return; s.enabled = s.enabled === false; save(); renderSettings('mcp'); });
+      $$('[data-mcp-del]', body).forEach(b => b.onclick = () => {
+        const s = find(b.dataset.mcpDel); if (!s) return;
+        confirmModal(L('حذف سرور MCP؟', 'Delete MCP server?'), L('«', '“') + esc(s.name || s.id) + L('» حذف می‌شود.', '” will be removed.'), L('حذف', 'Delete'), () => {
+          S.mcpServers = list().filter(x => x.id !== s.id);
+          delete mcpStatus[s.id]; delete mcpTools[s.id];
+          save(); renderSettings('mcp'); toast(L('سرور MCP حذف شد', 'MCP server deleted'));
+        });
+      });
     }
 
     if (focusSection === 'hardware') {

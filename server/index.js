@@ -85,6 +85,10 @@ async function main() {
     await cli.telegramMenu();
     return;
   }
+  if (cmd === 'mcp') {
+    await cli.mcpMenu();
+    return;
+  }
   if (cmd === 'agent' || cmd === 'chat') {
     await cli.agentChat({ withServer: !args.flags['no-web'], host: args.flags.host, port: args.flags.port ? Number(args.flags.port) : undefined });
     return;

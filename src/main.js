@@ -13,6 +13,7 @@ const { runShell } = require('./main/tools');
 const mouse = require('./main/mouse');
 const localModels = require('./main/localmodels');
 const serverClient = require('./main/serverClient');
+const mcpmod = require('./main/mcp');
 
 const isDev = process.argv.includes('--dev');
 const APP_INDEX = path.join(__dirname, 'index.html');
@@ -185,6 +186,25 @@ function registerIpc() {
     catch (e) { return { ok: false, error: e.message || String(e) }; }
   });
 
+  handle('mcp:test', async (_e, server) => {
+    try {
+      const s = server && typeof server === 'object' ? server : {};
+      const transport = s.transport === 'stdio' ? 'stdio' : 'http';
+      const cfg = { id: s.id || 'test', name: s.name || 'MCP', transport, enabled: true };
+      if (transport === 'http') {
+        cfg.url = String(s.url || '').trim();
+        if (!/^https?:\/\//i.test(cfg.url)) return { ok: false, error: 'MCP URL must start with http:// or https://' };
+        cfg.headers = s.headers && typeof s.headers === 'object' ? s.headers : {};
+      } else {
+        cfg.command = String(s.command || '').trim();
+        if (!cfg.command) return { ok: false, error: 'MCP stdio command is required.' };
+        cfg.args = Array.isArray(s.args) ? s.args.map(String) : [];
+        cfg.env = s.env && typeof s.env === 'object' ? s.env : {};
+      }
+      return await mcpmod.testServer(cfg);
+    } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  });
+
   handle('agent:run', async (event, payload) => {
     const runId = payload && payload.runId ? String(payload.runId) : 'run_' + Date.now();
     const sender = event.sender;
@@ -205,11 +225,12 @@ function registerIpc() {
       const persistedAutoApprove = !!(persisted && persisted.settings && persisted.settings.agent && persisted.settings.agent.autoApproveCommands === true);
       const incomingConfig = payload.config || {};
       const agentSettings = { ...(incomingConfig.agentSettings || {}), autoApproveCommands: persistedAutoApprove };
+      const mcpServers = Array.isArray(incomingConfig.mcpServers) ? incomingConfig.mcpServers : (Array.isArray(persisted && persisted.mcpServers) ? persisted.mcpServers : []);
       const result = await runAgent({
         provider: payload.provider,
         messages: payload.messages || [],
         workspace,
-        config: { ...incomingConfig, agentSettings, memories },
+        config: { ...incomingConfig, mcpServers, agentSettings, memories },
         send,
         requestApproval,
         memory: { append: (fact) => store.appendMemory(fact) },
