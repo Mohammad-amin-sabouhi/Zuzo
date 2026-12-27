@@ -53,9 +53,7 @@ if [ -z "$NODE_BIN" ]; then
   shasums="$(fetch_out https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt)"
   filename="$(printf '%s\n' "$shasums" | awk -v p="$node_platform" '$2 ~ ("-" p "[.]tar[.]gz$") {print $2; exit}')"
   [ -n "$filename" ] || { err 'Could not find a Node.js download for this platform.'; exit 1; }
-  fetch_to "https://nodejs.org/dist/latest-v22.x/$filename" "$HOME_DIR/node.tar.gz"
-  tar -xzf "$HOME_DIR/node.tar.gz" -C "$node_dir" --strip-components=1
-  rm -f "$HOME_DIR/node.tar.gz"
+  ( cd "$HOME_DIR" && fetch_to "https://nodejs.org/dist/latest-v22.x/$filename" 'node.tar.gz' && tar -xzf 'node.tar.gz' -C "$node_dir" --strip-components=1 && rm -f 'node.tar.gz' )
   NODE_BIN="$node_dir/bin/node"
   ok "Portable Node.js installed: $("$NODE_BIN" -v)"
 fi
@@ -63,8 +61,7 @@ fi
 say "Downloading Zuzo from GitHub ($REPO@$BRANCH)…"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-fetch_to "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" "$tmp/zuzo.tar.gz"
-tar -xzf "$tmp/zuzo.tar.gz" -C "$tmp"
+( cd "$tmp" && fetch_to "https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz" 'zuzo.tar.gz' && tar -xzf 'zuzo.tar.gz' -C "$tmp" )
 src="$(find "$tmp" -maxdepth 1 -type d -name 'Zuzo-*' | head -n 1)"
 [ -n "$src" ] && [ -d "$src/server" ] || { err 'Downloaded archive did not contain server/.'; exit 1; }
 

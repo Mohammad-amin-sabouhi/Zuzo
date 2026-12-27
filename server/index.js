@@ -40,7 +40,7 @@ async function main() {
     console.log(getHelpText());
     return;
   }
-  if (cmd === 'version' || cmd === '--version' || cmd === '-v') {
+  if (cmd === 'version' || cmd === '--version' || cmd === '-v' || args.flags.version) {
     console.log('Zuzo Server ' + cfgmod.VERSION);
     return;
   }
