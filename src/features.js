@@ -204,21 +204,27 @@
     const pl = pluginsOn();
     const pOn = Object.keys(pl).filter(k => pl[k] !== false).length;
     const ws = currentWorkspace();
-    const provs = (S.providers || []).filter(p => !p.live);
     const proj = page === 'project' ? S.projects.find(p => p.id === S.activeProjectId) : (S.pendingProject ? S.projects.find(p => p.id === S.pendingProject) : null);
+    const modelLabel = (typeof window.zzModelLabel === 'function') ? window.zzModelLabel(activeId) : ((MODES.find(x => x.id === activeId) || {}).name || (getProvider(activeId) ? getProvider(activeId).name : 'Fast'));
+    const wsBase = ws ? (String(ws).split(/[\\/]/).filter(Boolean).pop() || ws) : t('پیش‌فرض', 'Default');
     m.innerHTML = `
-      <div class="zz-pm-sec">
-        <div class="zz-pm-ws${ws ? ' on' : ''}">
-          <span class="zz-pm-ws-ic">${IC.workspace || IC.folder}</span>
-          <div class="zz-pm-ws-t">
-            <div class="zz-pm-ws-l"><span class="zz-pm-ws-k">${t('پوشه کاری', 'Working folder')}</span>${proj ? `<span class="zz-pm-ws-proj">${esc(proj.name)}</span>` : ''}</div>
-            <div class="zz-pm-ws-p" dir="ltr"><span class="zz-pm-ws-dot"></span><span class="zz-pm-ws-path">${esc(ws || t('workspace پیش‌فرض', 'Default workspace'))}</span></div>
-          </div>
-          <div class="zz-pm-ws-acts">
-            ${ws ? `<button type="button" class="zz-pm-iconbtn" data-pm-act="openws" title="${t('باز کردن پوشه', 'Open folder')}">${IC.folder}</button>` : ''}
-            <button type="button" class="zz-pm-change" data-pm-act="folder"><span>${t('تغییر', 'Change')}</span>${IC.chevR}</button>
-          </div>
-        </div>
+      <div class="zz-pm-top">
+        <button type="button" class="zz-pm-card zz-pm-ws${ws ? ' on' : ''}" data-pm-act="folder" title="${esc(ws || t('انتخاب پوشه کاری', 'Choose working folder'))}">
+          <span class="zz-pm-card-ic">${IC.workspace || IC.folder}</span>
+          <span class="zz-pm-card-t">
+            <span class="zz-pm-card-k">${t('پوشه کاری', 'Working folder')}${proj ? ` · ${esc(proj.name)}` : ''}</span>
+            <span class="zz-pm-card-v" dir="ltr">${esc(wsBase)}</span>
+          </span>
+          <span class="zz-pm-card-chev">${IC.chevR}</span>
+        </button>
+        <button type="button" class="zz-pm-card zz-pm-model" data-pm-act="model" title="${t('انتخاب مدل', 'Choose model')}">
+          <span class="zz-pm-card-ic">${IC.brain}</span>
+          <span class="zz-pm-card-t">
+            <span class="zz-pm-card-k">${t('مدل', 'Model')}</span>
+            <span class="zz-pm-card-v zz-pm-model-name">${esc(modelLabel)}</span>
+          </span>
+          <span class="zz-pm-card-chev">${IC.chevR}</span>
+        </button>
       </div>
       <button type="button" class="zz-pm-row" data-pm-act="plugins">
         <span class="zz-pm-row-ic">${IC.plug}</span>
@@ -230,19 +236,10 @@
         <span class="zz-pm-modes-t">${t('حالت‌های داخلی', 'Built-in modes')}</span>
         ${sparkleToggle(builtin)}
       </div>
-      ${builtin ? `<div class="zz-pm-list">${MODES.map(md => `
-        <button type="button" class="zz-pm-item ${activeId === md.id ? 'on' : ''}" data-mode="${md.id}">
-          <span class="zz-pm-item-ic">${md.icon}</span>
-          <span class="zz-pm-item-t"><b>${md.name}</b><small>${tr(md.desc)}</small></span>
-          ${activeId === md.id ? `<span class="zz-pm-chk">${IC.check}</span>` : ''}
+      ${builtin ? `<div class="zz-pm-modes-grid">${MODES.map(md => `
+        <button type="button" class="zz-pm-mode ${activeId === md.id ? 'on' : ''}" data-mode="${md.id}" title="${esc(tr(md.desc))}">
+          <span class="zz-pm-mode-ic">${md.icon}</span><span>${md.name}</span>
         </button>`).join('')}</div>` : ''}
-      ${provs.length ? `<div class="zz-pm-sep"></div><div class="zz-pm-hd">${t('پرووایدرهای سفارشی', 'Custom providers')}</div>
-        <div class="zz-pm-list">${provs.map(p => `
-          <button type="button" class="zz-pm-item zz-prov-item ${activeId === p.id ? 'on' : ''}" data-mode="${esc(p.id)}">
-            <span class="zz-pm-item-ic">${IC.plug}</span>
-            <span class="zz-pm-item-t"><b>${esc(p.name)}</b><small dir="ltr">${esc(p.model || '')}</small></span>
-            ${activeId === p.id ? `<span class="zz-pm-chk">${IC.check}</span>` : ''}
-          </button>`).join('')}</div>` : ''}
       <div class="zz-pm-sep"></div>
       <button type="button" class="zz-pm-row zz-pm-foot" data-pm-act="manage">
         <span class="zz-pm-row-ic">${IC.gear}</span>
@@ -255,7 +252,10 @@
       e.stopPropagation();
       const act = el.dataset.pmAct;
       if (act === 'folder') { choosePromptFolder(); }
-      else if (act === 'openws') { closeMenus(); if (HASZ && ws) Z.openPath(ws); }
+      else if (act === 'model') {
+        if (typeof window.zzOpenModelPicker === 'function') window.zzOpenModelPicker({ anchor: el, mode: 'chat' });
+        else { closeMenus(); go('settings'); renderSettings('chat'); }
+      }
       else if (act === 'plugins') { closeMenus(); pluginsModal(); }
       else if (act === 'builtin') {
         S.settings.builtinModes = !(S.settings.builtinModes !== false); save();
@@ -554,7 +554,7 @@
       </div>
     </div>`;
   };
-  const VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer'];
+  const VOICES = ['alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'juniper', 'maple', 'vale', 'sol', 'spruce', 'ember', 'breeze', 'arbor', 'cove'];
   function liveProviderModal(editP, onChange) {
     const d = Object.assign({ name: 'Live', baseUrl: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini', sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', systemPrompt: '', live: true }, editP ? JSON.parse(JSON.stringify(editP)) : {});
     const voices = Array.from(new Set([d.voice || 'alloy', ...VOICES]));
@@ -755,6 +755,7 @@
     }
   }
   function openLiveModelMenu(anchor) {
+    if (typeof window.zzOpenModelPicker === 'function') { window.zzOpenModelPicker({ anchor, mode: 'live' }); return; }
     const m = $('#menu-generic'); closeMenus();
     m.className = 'menu zz-lm-menu';
     const lp = liveProvider();

@@ -287,7 +287,7 @@ function miHTML(icon, label, opts={}){
 }
 
 /* ---------- navigation ---------- */
-const PAGES = ['home','chat','botchat','live','mouse','library','projects','project','history','settings','bots'];
+const PAGES = ['home','chat','botchat','live','mouse','vision','library','projects','project','history','settings','bots'];
 function go(page){
   closeMenus();
   PAGES.forEach(p=>{ const el = $('#page-'+p); if(el) el.classList.toggle('active', p===page); });
@@ -298,7 +298,7 @@ function go(page){
   else tb.style.display='none';
   $('#home-model-name').textContent=modelName(S.settings.defaultProvider||S.mode);
   $('#chat-model-name').textContent=modelName(chat?.provider||S.settings.defaultProvider||S.mode);
-  const navMap={library:'nav-library',live:'nav-live',mouse:'nav-mouse'};
+  const navMap={library:'nav-library',live:'nav-live',mouse:'nav-mouse',vision:'nav-vision'};
   Object.entries(navMap).forEach(([p,id])=>{ const el=$('#'+id); if(el) el.classList.toggle('active', p===page); });
   const nc=$('#new-chat-btn'); if(nc) nc.classList.toggle('active', page==='home'||page==='chat');
   renderSidebar(); closeMobileSidebar();
@@ -566,7 +566,11 @@ function currentChat(){ return S.chats.find(c=>c.id===S.activeChatId); }
 function openChat(id){
   const chat = S.chats.find(c=>c.id===id);
   if(!chat) return;
-  S.activeChatId = id; save();
+  S.activeChatId = id;
+  S.openTabs = Array.isArray(S.openTabs) ? S.openTabs.filter(x=>S.chats.some(c=>c.id===x)) : [];
+  if(!S.openTabs.includes(id)) S.openTabs.push(id);
+  if(S.openTabs.length > 12) S.openTabs = S.openTabs.slice(-12);
+  save();
   renderSidebar(); renderChat(); go('chat');
   $('#chat-scroll').scrollTop = $('#chat-scroll').scrollHeight;
 }
@@ -1366,12 +1370,14 @@ function openPlusMenu(anchor, page){
   m.innerHTML = `
     <div class="hd">افزودن به گفتگو</div>
     ${miHTML(IC.upload,'آپلود فایل',{act:'upload', sub:'PDF، DOCX، تصویر، CSV...'})}
+    ${miHTML(IC.eye,'تحلیل تصویر و صفحه',{act:'vision', sub:'اسکرین‌شات یا عکس را تحلیل کن'})}
     ${miHTML(IC.folder,'شروع در پروژه',{act:'projects', sub:'گفتگوی جدید داخل یک پروژه'})}
     ${miHTML(IC.file,'فایل‌های من',{act:'files', sub:'مرور فایل‌های آپلودشده'})}`;
   showMenu(m, anchor);
   const acts = {};
   $$('.mi',m).forEach(b=> acts[b.dataset.act] = b);
   acts.upload.onclick = ()=>{ closeMenus(); triggerFileInput(page); };
+  acts.vision.onclick = ()=>{ closeMenus(); go('vision'); };
   acts.projects.onclick = ()=>{ closeMenus(); S.projects.length ? projectPickerForNewChat() : newProjectModal(); };
   acts.files.onclick = ()=>{ closeMenus(); S.libTab='files'; save(); go('library'); renderLibrary(); };
 }

@@ -1,7 +1,7 @@
 {
   "name": "zuzo",
   "productName": "Zuzo",
-  "version": "1.3.5",
+  "version": "1.3.6",
   "description": "Zuzo — دستیار و ایجنت هوش مصنوعی دسکتاپ، سبک و آفلاین",
   "main": "src/main.js",
   "author": "Zuzo",

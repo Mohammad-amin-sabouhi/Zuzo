@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, session, Notification, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, Menu, session, Notification, screen, desktopCapturer } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -559,6 +559,17 @@ function registerIpc() {
       if (!cmd) return { ok: false, error: 'Empty command' };
       const r = await runShell(cmd, cwd, Math.max(5, Math.min(120, Number(timeout) || 30)));
       return { ok: true, code: r.code, output: r.output };
+    } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  });
+
+  /* ---------- screen capture for vision / screen ask ---------- */
+  handle('screen:capture', async () => {
+    try {
+      const display = screen.getPrimaryDisplay();
+      const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1600, height: 1000 }, fetchWindowIcons: false });
+      const src = sources.find(s => String(s.display_id) === String(display.id)) || sources[0];
+      if (!src || !src.thumbnail || src.thumbnail.isEmpty()) return { ok: false, error: 'Screen capture is not available' };
+      return { ok: true, dataUrl: src.thumbnail.toDataURL(), name: src.name || 'screen' };
     } catch (e) { return { ok: false, error: e.message || String(e) }; }
   });
 

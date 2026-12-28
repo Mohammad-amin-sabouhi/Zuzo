@@ -16,6 +16,7 @@ const api = {
   shellRun: (root, command, timeout) => ipcRenderer.invoke('shell:run', { root, command, timeout }),
   setAutoStart: (on) => ipcRenderer.invoke('desktop:autoStart', on),
   notify: (title, body, opts) => ipcRenderer.invoke('app:notify', { title, body, opts: opts || {} }),
+  captureScreen: () => ipcRenderer.invoke('screen:capture'),
 
   agentRun: (payload) => ipcRenderer.invoke('agent:run', payload),
   agentAbort: (runId) => ipcRenderer.send('agent:abort', runId),

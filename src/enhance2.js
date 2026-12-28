@@ -239,6 +239,7 @@
     { k: 'chat', label: 'چت و مدل‌ها', icon: 'chat' },
     { k: 'live', label: 'Live و صدا', icon: 'mic' },
     { k: 'mouse', label: 'Mouse و کنترل دسکتاپ', icon: 'mouse' },
+    { k: 'cron', label: 'کارهای زمان‌بندی‌شده', icon: 'clock' },
     { k: 'agent', label: 'ایجنت', icon: 'bot' },
     { k: 'tools', label: 'ابزارها و ترمینال', icon: 'tools' },
     { k: 'workspace', label: 'ورک‌اسپیس', icon: 'folder' },
@@ -255,9 +256,6 @@
     { k: 'plugins', label: 'پلاگین‌ها', icon: 'plug' },
     { k: 'shortcuts', label: 'میانبرهای صفحه‌کلید', icon: 'bolt' },
     { k: 'about', label: 'درباره', icon: 'info' },
-    { group: 'به زودی' },
-    { k: 'gateway', label: 'کانال‌ها و Gateway', icon: 'globe', soon: true },
-    { k: 'cron', label: 'کارهای زمان‌بندی‌شده', icon: 'clock', soon: true },
   ];
   const NAV_ICON = {
     gear: IC.gear, chat: IC.bot || IC.botIcon, bot: IC.bot, tools: IC.tools, folder: IC.folder, brain: IC.brain, star: IC.star,
@@ -267,6 +265,7 @@
 
   function row(inner) { return `<div class="zz-row">${inner}</div>`; }
   function toggleRow(k, n, d) { return `<div class="zz-row" data-toggle="${k}" style="cursor:pointer"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><button class="tgl ${S.settings[k] ? 'on' : ''}" aria-label="کلید"></button></div>`; }
+  function motionToggle(k, n, d) { const mo = Object.assign({ icons: true, menus: true, startup: true, thinking: true, blur: true }, S.motion || {}); return `<div class="zz-row" data-motion-toggle="${k}" style="cursor:pointer"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><button class="tgl ${mo[k] !== false ? 'on' : ''}" aria-label="کلید"></button></div>`; }
   function toggleRowNested(get, set, n, d) { return `<div class="zz-row" data-nset="${set}" style="cursor:pointer"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><button class="tgl ${get() ? 'on' : ''}" aria-label="کلید"></button></div>`; }
   function card(title, desc, inner) { return `<div class="zz-card">${title ? `<div class="zz-card-hd"><div class="t">${title}</div>${desc ? `<div class="d">${desc}</div>` : ''}</div>` : ''}${inner}</div>`; }
   function soonRow(n, d) { return `<div class="zz-row soon"><div class="inf"><div class="n">${n}</div><div class="d">${d}</div></div><span class="zz-soon">به زودی</span></div>`; }
@@ -305,8 +304,9 @@
       const lang = (S.live && S.live.lang) || 'auto';
       const voice = (S.live && S.live.voice) || (lp && lp.voice) || 'alloy';
       const comp = (S.live && S.live.companion) || 'zuzo';
-      const voices = Array.from(new Set([voice, 'alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer']));
+      const voices = Array.from(new Set([voice, 'alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'juniper', 'maple', 'vale', 'sol', 'spruce', 'ember', 'breeze', 'arbor', 'cove']));
       return card('پرووایدر Live', 'کلید و مدل مخصوص گفتگوی صوتی Live', window.liveSettingsCardHTML ? window.liveSettingsCardHTML() : '')
+        + card('مدل‌های پروایدر برای Live', 'یکی از پروایدرهای ثبت‌شده را برای گفتگوی صوتی Live انتخاب کن', `<div id="zz-live-prov-models"><div class="zz-hint">در حال بارگذاری…</div></div>`)
         + card('تنظیمات گفتگوی زنده', 'این تنظیمات در صفحه Live اعمال می‌شوند', `
           <div class="zz-row"><div class="inf"><div class="n">زبان پاسخ</div><div class="d">زبان تشخیص گفتار و پاسخ Live</div></div><select class="sel" id="zz-live-lang"><option value="auto" ${lang === 'auto' ? 'selected' : ''}>خودکار</option><option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></div>
           <div class="zz-row"><div class="inf"><div class="n">صدای TTS</div><div class="d">صدای پاسخ‌های صوتی Live</div></div><select class="sel" id="zz-live-voice">${voices.map(v => `<option value="${esc(v)}" ${v === voice ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
@@ -321,7 +321,8 @@
       const m = S.mouse || {};
       const ep = m.endpoint || 'http://127.0.0.1:11434';
       const kind = m.kind === 'openai-compat' ? 'openai-compat' : 'ollama';
-      return card('مدل Mouse', 'مدل‌های نصب‌شده روی این کامپیوتر؛ یکی را انتخاب کن یا مدل جدید نصب کن', `
+      return card('مدل‌های پروایدر برای Mouse', 'مدل‌های پروایدرهای ثبت‌شده را برای کنترل دسکتاپ انتخاب کن', `<div id="zz-mouse-prov-models"><div class="zz-hint">در حال بارگذاری…</div></div>`)
+        + card('مدل Mouse', 'مدل‌های نصب‌شده روی این کامپیوتر؛ یکی را انتخاب کن یا مدل جدید نصب کن', `
           <div id="zz-mouse-models"><div class="zz-hint">در حال جست‌وجوی مدل‌های محلی…</div></div>
           <div class="zz-row" style="border-top:none"><div class="inf"><div class="d">اگر مدلی نصب نیست، از بخش Ollama نصبش کن یا سرور سفارشی را تنظیم کن.</div></div><button type="button" class="btn ghost" id="zz-mouse-scan">${IC.refresh}<span>بازرسی دوباره</span></button></div>
         `)
@@ -411,6 +412,12 @@
           <input type="range" id="zz-bg-blur" min="0" max="20" step="1" value="${Math.max(0, Math.min(20, Number(ap.chatBgBlur) || 0))}" class="zz-range">
         </div>
         <div class="zz-row" data-app-toggle="chatBgFluted" style="cursor:pointer"><div class="inf"><div class="n">افکت شیشه شیاردار (Fluted Glass)</div><div class="d">پس‌زمینه را مثل شیشه‌های شیاردار موج‌دار و مات می‌کند</div></div><button class="tgl ${ap.chatBgFluted ? 'on' : ''}" aria-label="کلید"></button></div>
+      `) + card('موشن و انیمیشن', 'انیمیشن‌های رابط را روشن یا خاموش کن؛ تغییرها فوراً اعمال می‌شوند', `
+        ${motionToggle('icons', 'انیمیشن آیکون‌ها', 'حرکت نرم آیکون‌ها هنگام هاور و تغییر صفحه')}
+        ${motionToggle('menus', 'انیمیشن منوها', 'باز شدن پله‌ای و نرم منوها و پنجره‌ها')}
+        ${motionToggle('startup', 'انیمیشن شروع برنامه', 'ورود نرم رابط هنگام باز شدن Zuzo')}
+        ${motionToggle('thinking', 'انیمیشن فکر کردن', 'نشانگر متحرک هنگام فکر کردن مدل و اجرای ابزار')}
+        ${motionToggle('blur', 'بلور شیشه‌ای', 'بلور پس‌زمینه سایدبار و تاپ‌بار (روی سیستم‌های ضعیف خاموش کن)')}
       `);
     }
     if (k === 'chat') {
@@ -570,8 +577,7 @@
         <div class="zz-row" style="display:block"><div class="n" style="margin-bottom:6px">راهنمای دستورات سرور</div><pre id="zz-srv-cmds" class="zz-hint" style="white-space:pre-wrap;direction:ltr;text-align:left;max-height:220px;overflow:auto">—</pre></div>
       `);
     }
-    if (k === 'gateway') return card('کانال‌ها و Gateway', '', soonRow('تلگرام', 'اتصال ربات تلگرام به ایجنت') + soonRow('دیسکورد', 'اتصال ربات دیسکورد') + soonRow('WhatsApp', 'اتصال پیام‌رسان واتساپ') + soonRow('Slack', 'اتصال ورک‌اسپیس اسلک') + soonRow('Email', 'خواندن و ارسال ایمیل') + soonRow('سرور Gateway', 'دریافت پیام از کانال‌های بیرونی'));
-    if (k === 'cron') return card('کارهای زمان‌بندی‌شده', '', soonRow('اجرای زمان‌بندی‌شده', 'مثلاً هر روز صبح خلاصه اخبار یا پشتیبان‌گیری') + soonRow('یادآور', 'یادآوری کارها در زمان مشخص'));
+    if (k === 'cron') return card('کارهای زمان‌بندی‌شده', 'تسک‌های زمان‌دار و دوره‌ای را به مدل بسپار؛ هر اجرا در یک گفتگوی جدید ذخیره می‌شود و می‌توانی نتیجه را ببینی', `<div id="zz-cron-root">${window.__zzCronHTML ? window.__zzCronHTML() : '<div class="zz-hint">در حال بارگذاری…</div>'}</div>`);
     if (k === 'mcp') {
       const isEn = S.settings.lang === 'English';
       const L = (fa, en) => isEn ? en : fa;
@@ -1133,13 +1139,14 @@
         } catch (e) {}
       };
       fill(); const rf = q('#zz-about-refresh'); if (rf) rf.onclick = fill;
-      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۲</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
-        <p>• منوهای شیشه‌ای تازه با بلور قوی، ته‌رنگ سبز/آبی و انیمیشن پله‌ای</p>
-        <p>• ثبت کلید API برای Mouse و Live با ذخیره امن و پشتیبانی از OpenAI، OpenRouter، Groq و DeepSeek</p>
-        <p>• ایجنت سرور ترمینال‌اول مثل Hermes؛ داشبورد وب هم‌زمان با چت ترمینال بالا می‌آید</p>
-        <p>• تشخیص خودکار پرووایدر از متغیرهای محیطی یا Ollama لوکال و اتصال سریع‌تر</p>
-        <p>• رفع نمایش وضعیت اتصال سرور، خوانایی حالت خالی Mouse و باز شدن هم‌زمان منوها</p>
-        <p>• نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
+      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۶</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
+        <p>• تب‌های چندگانه گفتگو مثل مرورگر برای کار هم‌زمان روی چند چت و تسک</p>
+        <p>• انتخابگر یکپارچه مدل با مدل‌های لوکال (Ollama/LM Studio)، پرووایدرها و حالت‌های داخلی در همه بخش‌ها</p>
+        <p>• منوی پرامپت فشرده‌تر با انتخابگر ورک‌اسپیس و مدل کنار هم؛ حذف دکمه‌های اضافه از نوار بالا</p>
+        <p>• کارهای زمان‌بندی‌شده فعال با اجرای خودکار، تاریخچه اجرا و انتخاب مدل و ورک‌اسپیس</p>
+        <p>• صفحه تحلیل تصویر و صفحه با اسکرین‌شات یا آپلود عکس و انتخاب مدل بینایی</p>
+        <p>• تنظیم موشن و انیمیشن، لیست مدل‌های پرووایدر در Live و Mouse، صداهای جدید Live و بهبود اسکرول سایدبار</p>
+        <p>• رفع باگ انتخاب مدل لوکال و به‌روزرسانی نصب‌کننده و نسخه پرتابل ویندوز</p></div>نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
     }
     try { if (window.__zzAfterSettings) window.__zzAfterSettings(focusSection, body); } catch (e) { console.error('settings hook', e); }
   }

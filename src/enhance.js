@@ -25,6 +25,10 @@
       live: { companion: 'zuzo', conv: [] },
       mouse: { endpoint: 'http://127.0.0.1:11434', kind: 'ollama', providerName: 'Ollama', model: '', task: '', chat: [] },
       sidePanel: { open: false, tab: 'files' },
+      motion: { icons: true, menus: true, startup: true, thinking: true, blur: true },
+      vision: { providerId: '', conv: [] },
+      cronTasks: [], cronHistory: [],
+      openTabs: [],
       chats: [], activeChatId: null,
       bots: [], rooms: [],
       projects: [], activeProjectId: null,
@@ -176,6 +180,24 @@
     s.mouse.task = safeStr(s.mouse.task, 8000);
     s.mouse.chat = safeConv(s.mouse.chat);
     s.sidePanel = Object.assign({ open: false, tab: 'files' }, raw.sidePanel || {});
+    s.motion = Object.assign({ icons: true, menus: true, startup: true, thinking: true, blur: true }, raw.motion || {});
+    s.vision = Object.assign({ providerId: '', conv: [] }, raw.vision || {});
+    s.vision.providerId = safeStr(s.vision.providerId, 100);
+    s.vision.conv = Array.isArray(s.vision.conv) ? s.vision.conv.filter(x => x && typeof x === 'object').slice(-40).map(x => ({ role: x.role === 'user' ? 'user' : 'assistant', text: safeStr(x.text, 20000), at: Number(x.at) || 0 })) : [];
+    s.cronTasks = Array.isArray(raw.cronTasks) ? raw.cronTasks.filter(x => x && typeof x === 'object').map(x => ({
+      id: safeId(x.id, 'cron_'), name: safeStr(x.name, 200), prompt: safeStr(x.prompt, 8000),
+      type: ['once', 'daily', 'weekly', 'interval'].includes(x.type) ? x.type : 'daily',
+      at: Number(x.at) || 0, time: safeStr(x.time, 10) || '09:00', days: Array.isArray(x.days) ? x.days.map(Number).filter(d => d >= 0 && d <= 6) : [],
+      everyMinutes: Math.max(1, Math.min(10080, Number(x.everyMinutes) || 60)),
+      model: safeStr(x.model, 100), workspace: safeStr(x.workspace, 1024), projectId: x.projectId ? safeStr(x.projectId, 64) : null,
+      enabled: x.enabled !== false, notify: x.notify !== false, nextRunAt: Number(x.nextRunAt) || 0, lastRunAt: Number(x.lastRunAt) || 0,
+      lastStatus: safeStr(x.lastStatus, 20), lastChatId: safeStr(x.lastChatId, 64), createdAt: Number(x.createdAt) || 0,
+    })) : [];
+    s.cronHistory = Array.isArray(raw.cronHistory) ? raw.cronHistory.filter(x => x && typeof x === 'object').slice(-100).map(x => ({
+      id: safeId(x.id, 'cr_'), taskId: safeStr(x.taskId, 64), taskName: safeStr(x.taskName, 200), at: Number(x.at) || 0,
+      status: ['running', 'done', 'error'].includes(x.status) ? x.status : 'done', chatId: safeStr(x.chatId, 64), error: safeStr(x.error, 500),
+    })) : [];
+    s.openTabs = safeIdList(raw.openTabs);
     if (!Array.isArray(s.chats)) s.chats = [];
     if (!Array.isArray(s.providers)) s.providers = [];
     if (!Array.isArray(s.skills)) s.skills = [];
@@ -224,6 +246,7 @@
       projectId: r.projectId ? safeStr(r.projectId, 64) : null, createdAt: Number(r.createdAt) || 0,
     }));
     if (s.activeChatId && !s.chats.some(c => c.id === s.activeChatId)) s.activeChatId = null;
+    s.openTabs = s.openTabs.filter(id => s.chats.some(c => c.id === id)).slice(-12);
     if (s.activeProjectId && !s.projects.some(p => p.id === s.activeProjectId)) s.activeProjectId = null;
     if (s.activeBotId && !s.bots.some(b => b.id === s.activeBotId) && !s.rooms.some(r => r.id === s.activeBotId)) s.activeBotId = null;
     return s;
@@ -890,12 +913,16 @@
     text = (text || '').trim();
     files = Array.isArray(files) ? files : [];
     if (!opts.regenerate && !text && !files.length) return;
-    let chat = currentChat();
+    const bg = !!opts.background;
+    let chat = opts.chatId ? S.chats.find(c => c.id === opts.chatId) : currentChat();
     if (!chat) {
       if (opts.regenerate) return;
       const titleSrc = text || (files[0] && files[0].name) || 'گفتگوی جدید';
       chat = { id: uid(), title: titleSrc.slice(0, 40) + (titleSrc.length > 40 ? '…' : ''), pinned: false, projectId: S.pendingProject || null, priv: S.privateMode, createdAt: now(), msgs: [], provider: S.settings.defaultProvider || S.mode };
-      S.chats.push(chat); S.activeChatId = chat.id; S.pendingProject = null; renderSidebar();
+      S.chats.push(chat); S.activeChatId = chat.id; S.pendingProject = null;
+      S.openTabs = Array.isArray(S.openTabs) ? S.openTabs : [];
+      if (!S.openTabs.includes(chat.id)) S.openTabs.push(chat.id);
+      renderSidebar();
     }
     const id = chat.id;
     if (busy.has(id)) return;
@@ -925,11 +952,13 @@
     if (!useServer && (!rp.provider || !rp.provider.baseUrl)) {
       msg.live = false; msg.failed = true;
       msg.text = '⚠️ هنوز پرووایدری تنظیم نشده است.\n\nاز **تنظیمات ← چت ← پرووایدرها** یک سرویس سازگار با OpenAI اضافه کن (OpenAI، OpenRouter، Groq، Ollama یا LM Studio).';
-      chat.msgs.push(msg); busy.delete(id); save(); go('chat'); renderChat();
+      chat.msgs.push(msg); busy.delete(id); save();
+      if (!bg) { go('chat'); renderChat(); } else if (S.activeChatId === id) renderChat();
       return;
     }
     chat.msgs.push(msg);
-    save(); renderChat(); go('chat');
+    save();
+    if (!bg) { renderChat(); go('chat'); } else if (S.activeChatId === id) renderChat();
     const sc = $('#chat-scroll'); if (sc) sc.scrollTop = sc.scrollHeight;
 
     let raf = null, lastPaint = 0;
@@ -955,8 +984,7 @@
     runs.set(runId, { chatId: id, msg, onEvent, runId });
     setStopButton(true, runId);
     try { window.__zzTopRuns && window.__zzTopRuns(); } catch (e) {}
-    go('chat');
-    renderChat();
+    if (!bg) { go('chat'); renderChat(); }
 
     const a = S.settings.agent || {};
     const workspace = chat.workspace || (proj && proj.workspace) || S.settings.workspace || undefined;

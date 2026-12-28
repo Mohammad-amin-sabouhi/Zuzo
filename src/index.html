@@ -703,6 +703,11 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
       <span>Mouse</span>
     </div>
 
+    <div class="sb-row zz-vision-nav" id="nav-vision" style="margin-bottom:6px">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>تحلیل تصویر</span>
+    </div>
+
     <div class="sb-scroll zz-sb-acc">
       <div class="zz-sb-sec" data-sbsec="bots">
         <div class="zz-sb-hd sec-label">
@@ -764,17 +769,9 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
     <header id="topbar">
       <button class="top-btn" id="chat-title-btn" style="display:none"></button>
       <div id="tb-page" class="tb-page" style="display:none"><span class="tb-page-ic" id="tb-page-ic"></span><span id="tb-page-txt"></span></div>
+      <div id="tb-tabs" class="tb-tabs" role="tablist"></div>
       <div id="tb-runs" class="tb-runs"></div>
       <div class="grow"></div>
-      <button class="top-btn tb-chip" id="tb-ws" title="Workspace">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>
-        <span id="tb-ws-txt" dir="ltr"></span>
-      </button>
-      <button class="top-btn tb-chip" id="tb-model" title="Model">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
-        <span id="tb-model-txt"></span>
-        <svg class="ic tb-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
       <button class="top-btn tb-icon" id="tb-new" title="New chat (Ctrl+N)">
         <svg class="ic" viewBox="0 0 24 24" style="stroke-width:2.2"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -794,9 +791,6 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
       </button>
       <button class="sb-icon top-btn" id="tb-panel" title="Panel — files, changes, terminal (Ctrl+Alt+B)" style="height:36px;padding:0 9px;border-radius:10px">
         <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg>
-      </button>
-      <button class="top-btn tb-icon" id="tb-more" title="More">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>
       </button>
     </header>
 
@@ -879,6 +873,11 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
       <!-- ======== MOUSE ======== -->
       <section class="page" id="page-mouse">
         <div class="zz-mouse-page" id="mouse-root"></div>
+      </section>
+
+      <!-- ======== VISION / SCREEN ASK ======== -->
+      <section class="page" id="page-vision">
+        <div class="page-scroll"><div class="page-inner zz-vision-wrap" id="vision-root"></div></div>
       </section>
 
       <!-- ======== LIBRARY ======== -->
@@ -1085,5 +1084,6 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
 <script src="features.js"></script>
 <script src="mouse.js"></script>
 <script src="upgrade.js"></script>
+<script src="next.js"></script>
 </body>
 </html>

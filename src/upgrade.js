@@ -63,7 +63,8 @@
     const tbTxt = $('#tb-page-txt');
     const tbIc = $('#tb-page-ic');
     if (chatTitle) {
-      if (page === 'chat' && chat) { chatTitle.style.display = 'inline-flex'; chatTitle.textContent = chat.title; }
+      const hasTabs = Array.isArray(S.openTabs) && S.openTabs.length > 0;
+      if (page === 'chat' && chat && !hasTabs) { chatTitle.style.display = 'inline-flex'; chatTitle.textContent = chat.title; }
       else chatTitle.style.display = 'none';
     }
     if (tbPage && tbTxt && tbIc) {
@@ -71,6 +72,7 @@
         home: [T('خانه', 'Home'), IC.grokLogo],
         live: ['Live', IC.mic],
         mouse: ['Mouse', IC.bolt],
+        vision: [T('تحلیل تصویر', 'Vision'), IC.eye],
         library: [T('کتابخانه', 'Library'), IC.lib],
         projects: [T('پروژه‌ها', 'Projects'), IC.folder],
         project: [proj ? proj.name : T('پروژه', 'Project'), proj ? projectIcon(proj) : IC.folder],
@@ -87,18 +89,6 @@
         tbPage.style.display = 'none';
       }
     }
-    const ws = topbarWorkspace();
-    const wsTxt = $('#tb-ws-txt');
-    const wsBtn = $('#tb-ws');
-    if (wsTxt) wsTxt.textContent = ws ? baseName(ws) : T('ورک‌اسپیس', 'Workspace');
-    if (wsBtn) {
-      wsBtn.classList.toggle('on', !!ws);
-      wsBtn.title = ws ? (T('پوشه کاری', 'Working folder') + ': ' + ws) : T('انتخاب پوشه کاری', 'Choose working folder');
-    }
-    const modelTxt = $('#tb-model-txt');
-    if (modelTxt) modelTxt.textContent = topbarModelLabel();
-    const modelBtn = $('#tb-model');
-    if (modelBtn) modelBtn.title = T('مدل', 'Model') + ': ' + topbarModelLabel();
     const themeBtn = $('#tb-theme');
     if (themeBtn) {
       themeBtn.innerHTML = S.theme === 'dark' ? IC.sun : IC.moon;
@@ -113,7 +103,6 @@
     }
     const newBtn = $('#tb-new'); if (newBtn) newBtn.title = T('گفتگوی جدید (Ctrl+N)', 'New chat (Ctrl+N)');
     const searchBtn = $('#tb-search'); if (searchBtn) searchBtn.title = T('جستجو (Ctrl+K)', 'Search (Ctrl+K)');
-    const moreBtn = $('#tb-more'); if (moreBtn) moreBtn.title = T('بیشتر', 'More');
   }
 
   function openWorkspaceMenu(anchor) {
@@ -234,9 +223,6 @@
     on('#tb-new', () => newChat());
     on('#tb-search', () => searchModal());
     on('#tb-theme', () => setTheme(S.theme === 'dark' ? 'light' : 'dark'));
-    on('#tb-model', e => { e.stopPropagation(); if (typeof window.openModelMenu === 'function') window.openModelMenu(e.currentTarget); });
-    on('#tb-ws', e => { e.stopPropagation(); openWorkspaceMenu(e.currentTarget); });
-    on('#tb-more', e => { e.stopPropagation(); openMoreMenu(e.currentTarget); });
     on('#tb-bot', () => { go('bots'); renderBotsPage(); });
     on('#tb-private', () => setPrivate(!S.privateMode));
     on('#tb-panel', () => { if (typeof window.toggleSidePanel === 'function') window.toggleSidePanel(); });

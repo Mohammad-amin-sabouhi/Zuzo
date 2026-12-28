@@ -361,6 +361,11 @@
 
   function toggleMenu() { if (MD.menuOpen) closeMenu(); else openMenu(); }
   function openMenu() {
+    if (typeof window.zzOpenModelPicker === 'function') {
+      const anchor = $('zm-model-btn') || $('zm-model-chip');
+      window.zzOpenModelPicker({ anchor, mode: 'mouse' });
+      return;
+    }
     if (!MD.menuOpen) {
       if (typeof closeMenus === 'function') closeMenus();
       MD.menuOpen = true;
