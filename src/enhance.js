@@ -825,11 +825,11 @@
     return (S.settings.agent && S.settings.agent.mode) || 'Auto';
   }
   function resolveProvider(id) {
-    const chatP = p => (p && !p.live ? p : null);
+    const chatP = p => (p || null);
     const fallbackId = S.settings.defaultProvider || S.mode || 'auto';
     const chosen = chatP(getProvider(id));
     const def = chatP(getProvider(fallbackId));
-    const p = chosen || def || S.providers.find(x => !x.live) || null;
+    const p = chosen || def || S.providers.find(x => x && x.baseUrl) || null;
     const modeId = MODES.some(m => m.id === id) ? id : (MODES.some(m => m.id === fallbackId) ? fallbackId : 'auto');
     const mode = modeName(modeId);
     return { provider: p, mode };

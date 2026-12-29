@@ -52,9 +52,19 @@
     })));
     return out;
   }
+  function modelCaps(p) {
+    const raw = (p && p.raw) || p || {};
+    const text = ((raw.model || '') + ' ' + (raw.name || '') + ' ' + (raw.baseUrl || '')).toLowerCase();
+    const vision = /(gpt-4o|gpt-4\.1|gpt-4-turbo|gpt-4-vision|claude-3|claude-4|claude-sonnet|claude-opus|gemini|vision|llava|qwen[^ ]*vl|vl-|pixtral|llama[^ ]*vision|moondream|minicpm-v|gemma[^ ]*3|internvl)/.test(text);
+    const audio = /(whisper|tts|audio|speech|voice|realtime|transcribe)/.test(text) || !!(raw.sttModel || raw.ttsModel);
+    const coding = /(code|coder|deepseek|devstral|starcoder)/.test(text);
+    return { vision, audio, coding, chat: true };
+  }
+  window.zzModelCaps = modelCaps;
+
   function providerModels(opts) {
     opts = opts || {};
-    return (S.providers || []).filter(p => p && p.baseUrl && (opts.live ? true : !p.live)).map(p => ({
+    return (S.providers || []).filter(p => p && p.baseUrl).map(p => ({
       id: p.id, name: p.name || 'Provider', model: p.model || '', baseUrl: p.baseUrl, apiKey: p.apiKey || '', live: !!p.live, local: !!p.local, raw: p,
     }));
   }
@@ -71,7 +81,7 @@
   function ensureLocalProvider(lm) {
     const baseUrl = /\/v1$/.test(lm.endpoint) ? lm.endpoint : String(lm.endpoint).replace(/\/+$/, '') + '/v1';
     const apiKey = lm.kind === 'ollama' ? 'ollama' : '';
-    const mid = lm.id || lm.model; let p = (S.providers || []).find(x => x && !x.live && x.local && x.baseUrl === baseUrl && x.model === mid);
+    const mid = lm.id || lm.model; let p = (S.providers || []).find(x => x && x.local && x.baseUrl === baseUrl && x.model === mid);
     if (!p) {
       p = { id: uid(), createdAt: now(), name: 'Local · ' + (lm.providerName || 'Ollama'), baseUrl, apiKey, model: mid, systemPrompt: '', local: true };
       S.providers.push(p);
@@ -80,16 +90,9 @@
   }
   function ensureLiveProvider(pm) {
     const raw = pm.raw || pm;
-    if (raw.live) return raw;
-    let p = (S.providers || []).find(x => x && x.live && x.baseUrl === raw.baseUrl && x.model === raw.model && !x.local);
-    if (!p) {
-      p = {
-        id: uid(), createdAt: now(), name: raw.name || 'Live', baseUrl: raw.baseUrl, apiKey: raw.apiKey || '', model: raw.model || '',
-        sttModel: raw.sttModel || 'whisper-1', ttsModel: raw.ttsModel || 'tts-1', voice: raw.voice || 'alloy', systemPrompt: raw.systemPrompt || '', live: true,
-      };
-      S.providers.push(p);
-    } else if (raw.apiKey && !p.apiKey) p.apiKey = raw.apiKey;
-    return p;
+    const existing = (S.providers || []).find(x => x && (x.id === raw.id || (x.baseUrl === raw.baseUrl && x.model === raw.model)));
+    if (existing) { if (raw.apiKey && !existing.apiKey) existing.apiKey = raw.apiKey; return existing; }
+    return raw;
   }
 
   /* ============================================================
@@ -154,7 +157,7 @@
         return (chat && chat.provider) || S.settings.defaultProvider || S.mode || 'auto';
       }
       if (mode === 'mouse') { const ms = S.mouse || {}; return { endpoint: ms.endpoint, kind: ms.kind, model: ms.model }; }
-      if (mode === 'live') return (S.providers || []).find(p => p.live && p.id === S.settings.liveProviderId) || (S.providers || []).find(p => p.live) || null;
+      if (mode === 'live') return (S.providers || []).find(p => p.id === S.settings.liveProviderId) || null;
       if (mode === 'vision') return (S.vision && S.vision.providerId) || '';
       return '';
     };
@@ -200,11 +203,15 @@
       </button>`).join('');
       html += `<div class="zz-mp-sec-hd">${T('مدل‌های پروایدر', 'Provider models')}<span>${provs.length}</span></div>`;
       if (!provs.length) html += `<div class="zz-mp-empty">${T('هنوز پروایدری ثبت نشده. از تنظیمات یک پروایدر اضافه کن.', 'No providers yet. Add one in Settings.')}</div>`;
-      else html += provs.map(pm => `<button type="button" class="zz-mp-item ${isProvActive(pm) ? 'on' : ''}" data-mp-prov="${esc(pm.id)}">
+      else html += provs.map(pm => {
+        const c = modelCaps(pm);
+        const tags = [c.vision ? T('بینایی', 'Vision') : '', c.audio ? T('صدا', 'Audio') : '', c.coding ? T('کد', 'Code') : ''].filter(Boolean);
+        return `<button type="button" class="zz-mp-item ${isProvActive(pm) ? 'on' : ''}" data-mp-prov="${esc(pm.id)}">
         <span class="zz-mp-item-ic">${IC.plug}</span>
-        <span class="zz-mp-item-t"><b>${esc(pm.name)}</b><small dir="ltr">${esc(pm.model || pm.baseUrl)}</small></span>
+        <span class="zz-mp-item-t"><b>${esc(pm.name)}</b><small dir="auto">${esc(pm.model || pm.baseUrl)}${tags.length ? ' · ' + esc(tags.join(' · ')) : ''}</small></span>
         ${isProvActive(pm) ? `<span class="zz-mp-chk">${IC.check}</span>` : ''}
-      </button>`).join('');
+      </button>`;
+      }).join('');
       html += `</div><div class="zz-mp-foot"><button type="button" class="zz-mp-manage" id="zz-mp-manage">${IC.gear}<span>${T('مدیریت پروایدرها', 'Manage providers')}</span></button></div>`;
       m.innerHTML = html;
       showMenu(m, anchor, { align: 'left' });
@@ -546,10 +553,14 @@
     const id = S.vision && S.vision.providerId;
     const p = id ? getProvider(id) : null;
     if (p && p.baseUrl) return p;
+    const all = (S.providers || []).filter(x => x && x.baseUrl);
     const dp = S.settings.defaultProvider || S.mode;
     const d = getProvider(dp);
+    if (d && d.baseUrl && modelCaps(d).vision) return d;
+    const auto = all.find(x => modelCaps(x).vision);
+    if (auto) return auto;
     if (d && d.baseUrl) return d;
-    return (S.providers || []).find(x => x && !x.live && x.baseUrl) || null;
+    return all[0] || null;
   }
   function renderVisionPage() {
     const root = $('#vision-root'); if (!root) return;
@@ -692,7 +703,7 @@
   ============================================================ */
   function renderProviderModelList(box, mode) {
     if (!box) return;
-    const provs = (S.providers || []).filter(p => p && p.baseUrl && (mode === 'live' ? true : !p.live));
+    const provs = (S.providers || []).filter(p => p && p.baseUrl);
     if (!provs.length) { box.innerHTML = `<div class="zz-hint">${T('هنوز پروایدری ثبت نشده. از بخش «چت و مدل‌ها» یک پروایدر اضافه کن.', 'No providers yet. Add one in Chat & models.')}</div>`; return; }
     box.innerHTML = `<div class="zz-prov-pick-list">` + provs.map(p => {
       const active = mode === 'live' ? (S.settings.liveProviderId === p.id) : (mode === 'mouse' ? (S.mouse && S.mouse.endpoint === p.baseUrl && S.mouse.model === p.model && S.mouse.kind === 'openai-compat') : false);

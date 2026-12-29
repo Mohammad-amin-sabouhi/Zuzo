@@ -33,23 +33,19 @@ const F16 = new Float32Array(65536);
 for (let i = 0; i < 65536; i++) F16[i] = f16ToF32(i);
 
 async function init(opts) {
-  try { await initOnce(opts); }
-  catch (err) {
-    if (device === 'webgpu' && !opts._wasmRetry) {
-      post("status", { text: "WebGPU unavailable, falling back to WASM…" });
-      flow = dec = g2pE = g2pD = null; voiceCache.clear(); g2pCache.clear();
-      return init(Object.assign({}, opts, { device: 'wasm', _wasmRetry: true }));
-    }
-    throw err;
+  try {
+    if (!("gpu" in navigator)) { post("fallback", { reason: "WebGPU is not available" }); return; }
+    await initOnce(opts);
+  } catch (err) {
+    post("fallback", { reason: String(err && err.message || err) });
   }
 }
 async function initOnce(opts) {
   const t0 = performance.now();
   let adapter = null;
-  if (opts.device !== "wasm" && "gpu" in navigator) {
-    try { adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }); } catch {}
-  }
-  device = adapter ? "webgpu" : "wasm";
+  try { adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }); } catch {}
+  if (!adapter) throw new Error("WebGPU adapter is not available");
+  device = "webgpu";
   variant = "q4";
   const flowFile = "onnx/flow_lm_step_q4.onnx";
   const decFile = "onnx/mimi_decoder.onnx";

@@ -46,8 +46,8 @@ const COMPONENTS = {
     ],
   },
   'pocket-tts': {
-    group: 'tts', nameFa: 'صدای Pocket-TTS فارسی (WebGPU)', nameEn: 'Pocket-TTS Persian voice (WebGPU)',
-    descFa: 'حدود ۱۹۸ مگابایت؛ صدای طبیعی فارسی با WebGPU و پشتیبان WASM؛ اختیاری برای بهترین کیفیت صدا', descEn: 'About 198 MB; natural Persian voice with WebGPU and WASM fallback; optional for best voice quality',
+    group: 'tts', nameFa: 'صدای Pocket-TTS فارسی (نیازمند WebGPU)', nameEn: 'Pocket-TTS Persian voice (WebGPU required)',
+    descFa: 'حدود ۱۹۸ مگابایت؛ صدای طبیعی فارسی با WebGPU؛ اگر WebGPU در دسترس نباشد به‌صورت خودکار از tiny-ava استفاده می‌شود', descEn: 'About 198 MB; natural Persian voice with WebGPU; falls back to tiny-ava automatically when WebGPU is unavailable',
     files: [
       { dest: 'pocket/onnx/flow_lm_step_q4.onnx', url: 'https://huggingface.co/mrfakename/pocket-tts-farsi-v2-ONNX/resolve/main/onnx/flow_lm_step_q4.onnx' },
       { dest: 'pocket/onnx/mimi_decoder.onnx', url: 'https://huggingface.co/mrfakename/pocket-tts-farsi-v2-ONNX/resolve/main/onnx/mimi_decoder.onnx' },

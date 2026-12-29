@@ -10,10 +10,19 @@
   function isFa() { return !(S && S.settings && S.settings.lang === 'English'); }
   function t(fa, en) { return isFa() ? fa : en; }
   function pluginsOn() { return Object.assign({ web: true, memory: true, voice: true, files: true }, (S && S.plugins) || {}); }
-  function liveProviders() { return (S.providers || []).filter(p => p && p.live); }
+  function liveProviders() { return (S.providers || []).filter(p => p && p.baseUrl); }
   function liveProvider() {
     const list = liveProviders();
-    return list.find(p => p.id === (S.settings && S.settings.liveProviderId)) || list[0] || null;
+    if (!list.length) return null;
+    const picked = list.find(p => p.id === (S.settings && S.settings.liveProviderId));
+    if (picked) return picked;
+    const caps = window.zzModelCaps || (() => ({ audio: false }));
+    const dp = S.settings && (S.settings.defaultProvider || S.mode);
+    const def = list.find(p => p.id === dp);
+    if (def && caps(def).audio) return def;
+    const auto = list.find(p => caps(p).audio);
+    if (auto) return auto;
+    return def || list[0] || null;
   }
   function currentWorkspace() {
     const chat = document.body.dataset.page === 'chat' ? (typeof currentChat === 'function' ? currentChat() : null) : null;
@@ -619,12 +628,8 @@
         const c = collect();
         if (!c.baseUrl || !c.model) { toast(t('Base URL و نام مدل لازم است', 'Base URL and model name are required')); return; }
         let p;
-        if (editP && editP.live) { Object.assign(editP, c); p = editP; }
-        else {
-          const exists = liveProviders()[0];
-          if (exists) { Object.assign(exists, c); p = exists; }
-          else { p = Object.assign({ id: uid(), createdAt: now() }, c); S.providers.push(p); }
-        }
+        if (editP) { Object.assign(editP, c); p = editP; }
+        else { p = Object.assign({ id: uid(), createdAt: now() }, c); S.providers.push(p); }
         S.settings.liveProviderId = p.id;
         save(); closeModal();
         if (document.body.dataset.page === 'settings') renderSettings('chat');
@@ -794,32 +799,34 @@
           </div>
         </div>
         <div class="call-trans" id="lv-trans" aria-live="polite">${liveConvHTML()}</div>
-        ${eng === 'offline' ? `<div class="zz-live-opts" id="lv-offline-opts">
-          <div class="zz-live-opt"><span class="zz-live-opt-l">${t('حالت', 'Mode')}</span><div class="zz-live-seg" id="lv-mode">
-            <button type="button" data-lv-mode="auto" class="${mode === 'auto' ? 'on' : ''}">${t('تشخیص خودکار', 'Auto')}</button>
-            <button type="button" data-lv-mode="ptt" class="${mode === 'ptt' ? 'on' : ''}">${t('نگه‌داشتن', 'Push to talk')}</button>
-          </div></div>
-          <label class="zz-live-opt"><span class="zz-live-opt-l">${t('صدا', 'Voice')}</span><select class="sel" id="lv-offline-voice">${liveVoiceOptions(ovoice)}</select></label>
-          <label class="zz-live-opt"><span class="zz-live-opt-l">${t('زبان', 'Language')}</span><select class="sel" id="lv-offline-lang">
-            <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('خودکار', 'Auto')}</option>
-            <option value="fa" ${lang === 'fa' ? 'selected' : ''}>${t('فارسی', 'Persian')}</option>
-            <option value="en" ${lang === 'en' ? 'selected' : ''}>English</option>
-          </select></label>
-          <label class="zz-live-opt"><span class="zz-live-opt-l">${t('مغز', 'Brain')}</span><select class="sel" id="lv-offline-model">
-            <option value="qwen3.5:0.8b" ${omodel === 'qwen3.5:0.8b' ? 'selected' : ''}>Qwen3.5-0.8B</option>
-            <option value="qwen3.5:2b" ${omodel === 'qwen3.5:2b' ? 'selected' : ''}>Qwen3.5-2B</option>
-          </select></label>
-        </div>
-        <div class="zz-live-offline-bar" id="lv-offline-bar">
-          <span class="zz-live-chip" data-lv-chip="asr"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('گفتار', 'Speech')}</span></span>
-          <span class="zz-live-chip" data-lv-chip="llm"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('مغز', 'Brain')}</span></span>
-          <span class="zz-live-chip" data-lv-chip="tts"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('صدا', 'Voice')}</span></span>
-          <button type="button" class="zz-link" id="lv-offline-setup">${t('مدل‌ها و دانلود', 'Models & download')}</button>
-        </div>` : ''}
-        <form class="zz-live-text" id="lv-text-form" autocomplete="off">
-          <input id="lv-text" dir="auto" placeholder="${t('یا اینجا تایپ کن...', 'Or type here...')}">
-          <button type="submit" class="zz-live-send" title="${t('ارسال', 'Send')}">${IC.send}</button>
-        </form>
+        <details class="zz-live-more" id="lv-more">
+          <summary>${t('گزینه‌های بیشتر', 'More options')}</summary>
+          <div class="zz-live-more-body">
+            ${eng === 'offline' ? `<div class="zz-live-opts" id="lv-offline-opts">
+              <div class="zz-live-opt"><span class="zz-live-opt-l">${t('حالت', 'Mode')}</span><div class="zz-live-seg" id="lv-mode">
+                <button type="button" data-lv-mode="auto" class="${mode === 'auto' ? 'on' : ''}">${t('تشخیص خودکار', 'Auto')}</button>
+                <button type="button" data-lv-mode="ptt" class="${mode === 'ptt' ? 'on' : ''}">${t('نگه‌داشتن', 'Push to talk')}</button>
+              </div></div>
+              <label class="zz-live-opt"><span class="zz-live-opt-l">${t('صدا', 'Voice')}</span><select class="sel" id="lv-offline-voice">${liveVoiceOptions(ovoice)}</select></label>
+              <label class="zz-live-opt"><span class="zz-live-opt-l">${t('زبان', 'Language')}</span><select class="sel" id="lv-offline-lang">
+                <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('خودکار', 'Auto')}</option>
+                <option value="fa" ${lang === 'fa' ? 'selected' : ''}>${t('فارسی', 'Persian')}</option>
+                <option value="en" ${lang === 'en' ? 'selected' : ''}>English</option>
+              </select></label>
+              <label class="zz-live-opt"><span class="zz-live-opt-l">${t('مغز', 'Brain')}</span><select class="sel" id="lv-offline-model">
+                <option value="qwen3.5:0.8b" ${omodel === 'qwen3.5:0.8b' ? 'selected' : ''}>Qwen3.5-0.8B</option>
+                <option value="qwen3.5:2b" ${omodel === 'qwen3.5:2b' ? 'selected' : ''}>Qwen3.5-2B</option>
+              </select></label>
+            </div>
+            <div class="zz-live-offline-bar" id="lv-offline-bar">
+              <button type="button" class="zz-link" id="lv-offline-setup">${t('مدل‌ها و دانلود', 'Models & download')}</button>
+            </div>` : ''}
+            <form class="zz-live-text" id="lv-text-form" autocomplete="off">
+              <input id="lv-text" dir="auto" placeholder="${t('یا اینجا تایپ کن...', 'Or type here...')}">
+              <button type="submit" class="zz-live-send" title="${t('ارسال', 'Send')}">${IC.send}</button>
+            </form>
+          </div>
+        </details>
         ${eng === 'offline' ? `<div class="zz-live-warn" id="lv-offline-warn" style="display:none">${t('مدل‌های آفلاین نصب نیستند؛ از تنظیمات Live دانلودشان کن.', 'Offline models are missing; download them in Live settings.')} <button type="button" class="zz-link" id="lv-offline-setup2">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
         ${eng === 'cloud' && !lp ? `<div class="zz-live-warn">${t('برای شروع، در تنظیمات Live کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, set the Live API key or pick a local model in Settings.')} <button type="button" class="zz-link" id="lv-setup">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
         ${!pluginsOn().voice ? `<div class="zz-live-warn">${t('پلاگین صدا و Live خاموش است. از منوی پرامپت ← پلاگین‌ها روشنش کن.', 'The Voice & Live plugin is off. Turn it on in the prompt menu → Plugins.')}</div>` : ''}
@@ -841,10 +848,10 @@
     const eng = liveEngine();
     for (const el of [ui, st]) {
       if (!el) continue;
-      el.classList.toggle('active', LV.active);
-      el.classList.remove('idle', 'listening', 'thinking', 'speaking', 'error', 'muted');
-      el.classList.add(LV.state);
-      if (LV.muted) el.classList.add('muted');
+      el.classList.toggle('lv-active', LV.active);
+      el.classList.remove('lv-idle', 'lv-listening', 'lv-thinking', 'lv-speaking', 'lv-error', 'lv-muted');
+      el.classList.add('lv-' + LV.state);
+      if (LV.muted) el.classList.add('lv-muted');
     }
     const stt = $('#lv-status-txt'); if (stt) stt.textContent = liveStatusText();
     const ct = $('#lv-call-txt');
@@ -922,9 +929,9 @@
   window.openLiveModelMenu = openLiveModelMenu;
   window.zzUseLocalForLive = function (model, endpoint, kind, providerName) {
     const baseUrl = /\/v1$/.test(endpoint) ? endpoint : String(endpoint).replace(/\/+$/, '') + '/v1';
-    let p = (S.providers || []).find(x => x && x.live && x.local && x.baseUrl === baseUrl && x.model === model);
+    let p = (S.providers || []).find(x => x && x.local && x.baseUrl === baseUrl && x.model === model);
     if (!p) {
-      p = { id: uid(), createdAt: now(), name: 'Local · ' + (providerName || ''), baseUrl, apiKey: kind === 'ollama' ? 'ollama' : '', model, sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', systemPrompt: '', live: true, local: true };
+      p = { id: uid(), createdAt: now(), name: 'Local · ' + (providerName || ''), baseUrl, apiKey: kind === 'ollama' ? 'ollama' : '', model, sttModel: 'whisper-1', ttsModel: 'tts-1', voice: 'alloy', systemPrompt: '', local: true };
       S.providers.push(p);
     }
     S.settings.liveProviderId = p.id; save();
@@ -981,7 +988,7 @@
     const parts = [];
     if (comp) parts.push(`You are “${comp.name}”, a Zuzo Bot.` + (comp.desc ? ` Your role: ${comp.desc}` : ''));
     else parts.push('You are ' + liveAssistantName() + ', a helpful AI assistant on the user’s Windows desktop.');
-    parts.push('This is a LIVE VOICE conversation. Answer in 1–3 short, natural spoken sentences. No markdown, no lists, no code blocks. Ask a short follow-up question only when useful.');
+    parts.push('This is a LIVE VOICE conversation. Give a complete, helpful answer in 2–5 natural spoken sentences (about 40–90 words). Include the key details instead of a one-line reply. No markdown, no lists, no code blocks. Ask a short follow-up question only when useful.');
     const forced = liveLang();
     if (forced === 'fa') parts.push('Always answer in Persian.');
     else if (forced === 'en') parts.push('Always answer in English.');
@@ -1042,7 +1049,9 @@
   function lvListen() {
     if (!LV.active || LV.ended) return;
     if (LV.muted) { LV.state = 'idle'; updateLiveUI(); return; }
-    if (isLocalLp(liveProvider()) && browserSTT()) { lvListenBrowser(); return; }
+    const lp0 = liveProvider();
+    const audioOk = lp0 && window.zzModelCaps ? window.zzModelCaps(lp0).audio : false;
+    if (browserSTT() && (isLocalLp(lp0) || !audioOk)) { lvListenBrowser(); return; }
     if (!lvStream) return;
     stopListening();
     LV.state = 'listening'; LV.level = 0; updateLiveUI();
@@ -1175,7 +1184,7 @@
       const messages = [{ role: 'system', content: liveSystemPrompt(lp) }, ...history, { role: 'user', content: text }];
       let answer = '';
       try {
-        const r = await Z.providerChatOnce(lp, messages, { maxTokens: 500 });
+        const r = await Z.providerChatOnce(lp, messages, { maxTokens: 700 });
         if (!LV.active || LV.ended || seq !== LV.seq) return;
         if (!r || !r.ok) {
           liveNotice(t('پاسخ مدل دریافت نشد: ', 'No answer from the model: ') + ((r && r.error) || ''));
@@ -1388,7 +1397,7 @@
   ============================================================ */
   const DICT = { busy: false, rec: null, stream: null, stop: null, mode: '' };
   function dictBtn(key) {
-    const map = { home: '#home-mic', chat: '#chat-mic', bot: '#bot-mic', vision: '#vs-mic', agent: '#agent-mic' };
+    const map = { home: '#home-mic', chat: '#chat-mic', bot: '#bot-mic', vision: '#vs-mic', agent: '#agent-mic', mouse: '#zm-mic' };
     return $(map[key] || '#home-mic');
   }
   function appendDictation(inputSel, key, text) {

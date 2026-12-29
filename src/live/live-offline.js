@@ -30,6 +30,7 @@
     pocketReadyReject: null,
     pocketDevice: '',
     pocketWarned: false,
+    pocketUnavailable: false,
     dict: null,
     dictating: false,
     nextPlayTime: 0,
@@ -82,7 +83,7 @@
     'asr-fa': ['مدل گفتار فارسی TinyASR', 'Persian TinyASR model'],
     'asr-en': ['مدل گفتار انگلیسی + فارسی TinyASR', 'English + Persian TinyASR model'],
     'tts-core': ['صدای tiny-ava v2 (پریسا، مانا، مایا)', 'tiny-ava v2 voice (Parisa, Mana, Maya)'],
-    'pocket-tts': ['صدای Pocket-TTS فارسی (WebGPU)', 'Pocket-TTS Persian voice (WebGPU)'],
+    'pocket-tts': ['صدای Pocket-TTS فارسی (نیازمند WebGPU)', 'Pocket-TTS Persian voice (WebGPU required)'],
     'ort': ['موتور ONNX Runtime Web', 'ONNX Runtime Web engine'],
     'llm-08b': ['مغز گفتگو Qwen3.5-0.8B', 'Conversation brain Qwen3.5-0.8B'],
     'llm-2b': ['مغز گفتگو Qwen3.5-2B', 'Conversation brain Qwen3.5-2B'],
@@ -92,7 +93,7 @@
     'asr-fa': ['حدود ۳۶ مگابایت؛ فارسی با پشتیبانی انگلیسی داخل جمله', 'About 36 MB; Persian with inline English support'],
     'asr-en': ['حدود ۳۰ مگابایت؛ انگلیسی و فارسی برای مکالمه دوزبانه', 'About 30 MB; English and Persian for bilingual speech'],
     'tts-core': ['حدود ۴۸ مگابایت؛ سه صدا + G2P فارسی + واژه‌نامه انگلیسی', 'About 48 MB; three voices + Persian G2P + English lexicon'],
-    'pocket-tts': ['حدود ۱۹۸ مگابایت؛ صدای طبیعی فارسی با WebGPU و پشتیبان WASM', 'About 198 MB; natural Persian voice with WebGPU and WASM fallback'],
+    'pocket-tts': ['حدود ۱۹۸ مگابایت؛ صدای طبیعی فارسی؛ به WebGPU نیاز دارد و در غیر این صورت از tiny-ava استفاده می‌شود', 'About 198 MB; natural Persian voice; requires WebGPU, otherwise falls back to tiny-ava'],
     'ort': ['حدود ۱۱ مگابایت؛ اجرای مدل صوتی روی CPU', 'About 11 MB; runs the voice model on CPU'],
     'llm-08b': ['حدود ۵۸۰ مگابایت؛ سبک‌ترین مدل Q4 برای سیستم‌های ضعیف', 'About 580 MB; lightest Q4 model for weak systems'],
     'llm-2b': ['حدود ۱.۲ گیگابایت؛ کیفیت بهتر برای سیستم‌های متوسط', 'About 1.2 GB; better quality for mid-range systems'],
@@ -317,8 +318,27 @@
     }
   }
 
+  function pocketBadCached() {
+    try { const t = +localStorage.getItem('zz_pocket_gpu_fail') || 0; return t > 0 && Date.now() - t < 3 * 86400000; } catch (e) { return false; }
+  }
+  function pocketFallback(reason) {
+    O.pocketUnavailable = true; O.pocketDevice = 'fallback';
+    try { localStorage.setItem('zz_pocket_gpu_fail', String(Date.now())); } catch (e) {}
+    if (!O.pocketWarned) {
+      O.pocketWarned = true;
+      callBridge('notice', T('Pocket-TTS روی این سیستم با WebGPU اجرا نشد؛ از صدای tiny-ava استفاده می‌شود.', 'Pocket-TTS could not run with WebGPU on this system; using tiny-ava instead.'));
+    }
+    try { if (O.pocketWorker) { O.pocketWorker.terminate(); O.pocketWorker = null; } } catch (e) {}
+  }
   function initPocketWorker() {
+    if (O.pocketUnavailable) return Promise.resolve();
     if (O.pocketReady) return O.pocketReady;
+    if (pocketBadCached()) {
+      O.pocketUnavailable = true; O.pocketDevice = 'fallback';
+      if (!O.pocketWarned) { O.pocketWarned = true; callBridge('notice', T('Pocket-TTS روی این سیستم با WebGPU اجرا نشد؛ از صدای tiny-ava استفاده می‌شود.', 'Pocket-TTS could not run with WebGPU on this system; using tiny-ava instead.')); }
+      return Promise.resolve();
+    }
+    if (!('gpu' in navigator)) { pocketFallback('no-webgpu'); return Promise.resolve(); }
     O.pocketReady = new Promise((resolve, reject) => {
       O.pocketReadyResolve = resolve; O.pocketReadyReject = reject;
       try { O.pocketWorker = new Worker('live/pockettts-worker.js'); }
@@ -329,7 +349,6 @@
         if (O.pocketReadyReject) { O.pocketReadyReject(err); O.pocketReadyReject = null; }
         O.pocketReady = null; O.pocketWorker = null;
         if (O.ttsReject) { const r = O.ttsReject; O.ttsReject = null; r(err); }
-        callBridge('notice', T('خطای موتور صدای Pocket-TTS: ', 'Pocket-TTS voice engine error: ') + err.message);
       };
       O.pocketWorker.postMessage({ type: 'init', voice: O.voice === 'pocket_male' ? 'male_news' : 'female_short' });
     });
@@ -338,13 +357,17 @@
   function onPocketMessage(ev) {
     const m = ev.data;
     if (!m) return;
+    if (m.type === 'fallback') {
+      pocketFallback(m.reason || 'webgpu-failed');
+      const r = O.pocketReadyResolve; O.pocketReadyResolve = null; O.pocketReadyReject = null; O.pocketReady = null;
+      if (r) r();
+      return;
+    }
     if (m.type === 'ready') {
-      O.pocketDevice = m.device || 'wasm';
-      if (O.pocketDevice === 'wasm' && !O.pocketWarned) {
-        O.pocketWarned = true;
-        callBridge('notice', T('WebGPU در دسترس نیست؛ Pocket-TTS به صدای tiny-ava برمی‌گردد.', 'WebGPU is unavailable; Pocket-TTS falls back to tiny-ava.'));
-      }
-      if (O.pocketReadyResolve) { O.pocketReadyResolve(); O.pocketReadyResolve = null; }
+      O.pocketDevice = m.device || 'webgpu';
+      if (O.pocketDevice !== 'webgpu') { pocketFallback('not-webgpu'); }
+      const r = O.pocketReadyResolve; O.pocketReadyResolve = null; O.pocketReadyReject = null; O.pocketReady = null;
+      if (r) r();
       return;
     }
     if (m.type === 'status') {
@@ -442,13 +465,13 @@
       });
       const runPocket = () => initPocketWorker().then(() => {
         if (!O.active) { resolve(); return; }
-        if (O.pocketDevice === 'wasm') return runTiny();
+        if (O.pocketUnavailable || O.pocketDevice !== 'webgpu') return runTiny();
         O.ttsId++;
         const id = O.ttsId;
         O.ttsDone = false; O.ttsResolve = resolve; O.ttsReject = reject; O.nextPlayTime = 0;
         O.pocketWorker.postMessage({ type: 'synth', id, text, voice: O.voice === 'pocket_male' ? 'male_news' : 'female_short' });
         setTimeout(() => { if (O.ttsResolve === resolve) { O.ttsResolve = null; O.ttsReject = null; resolve(); } }, Math.min(90000, 8000 + text.length * 180));
-      }).catch(err => { if (!O.pocketDevice) return runTiny(); throw err; });
+      }).catch(() => { pocketFallback('pocket-error'); return runTiny(); });
       (wantsPocket ? runPocket() : runTiny()).catch(err => { reject(err); });
     });
   }
@@ -588,7 +611,7 @@ registerProcessor("p",P)`;
     const parts = [];
     if (comp) parts.push(`You are “${comp.name}”, a Zuzo Bot.` + (comp.desc ? ` ${comp.desc}` : ''));
     else parts.push('You are ' + assistantName() + ', a friendly voice assistant.');
-    parts.push('Live voice chat: reply in 1–2 short spoken sentences, no markdown.');
+    parts.push('Live voice chat: give a complete, helpful answer in 2–4 natural spoken sentences (about 30–70 words). Include the important details and do not cut the answer short. No markdown.');
     const forced = O.lang;
     if (forced === 'fa') parts.push('Answer in Persian.');
     else if (forced === 'en') parts.push('Answer in English.');
@@ -602,7 +625,7 @@ registerProcessor("p",P)`;
     O.state = 'thinking'; callBridge('state', 'thinking');
     const provider = { baseUrl: 'http://127.0.0.1:11434/v1', apiKey: 'ollama', model: O.llmModel };
     const conv = (S.live && S.live.conv) || [];
-    const history = conv.filter(l => l.role === 'user' || l.role === 'assistant').slice(-3, -1).map(l => ({ role: l.role === 'user' ? 'user' : 'assistant', content: l.text }));
+    const history = conv.filter(l => l.role === 'user' || l.role === 'assistant').slice(-5, -1).map(l => ({ role: l.role === 'user' ? 'user' : 'assistant', content: l.text }));
     const messages = [{ role: 'system', content: systemPrompt() }, ...history, { role: 'user', content: text }];
     let answer = '';
     let spokenLen = 0;
@@ -647,7 +670,7 @@ registerProcessor("p",P)`;
       flushSentences(false);
     };
     try {
-      const chatOpts = { maxTokens: 140, temperature: 0.7 };
+      const chatOpts = { maxTokens: 320, temperature: 0.7 };
       if (/^qwen3.5/i.test(O.llmModel)) chatOpts.reasoningEffort = 'none';
       let r;
       if (Z.providerChatStream) {

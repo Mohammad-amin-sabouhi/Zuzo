@@ -300,13 +300,12 @@
       `);
     }
     if (k === 'live') {
-      const lp = (S.providers || []).find(p => p.live && p.id === S.settings.liveProviderId) || (S.providers || []).find(p => p.live) || null;
+      const lp = (S.providers || []).find(p => p.id === S.settings.liveProviderId) || (S.providers || []).find(p => p.baseUrl) || null;
       const lang = (S.live && S.live.lang) || 'auto';
       const voice = (S.live && S.live.voice) || (lp && lp.voice) || 'alloy';
       const comp = (S.live && S.live.companion) || 'zuzo';
       const voices = Array.from(new Set([voice, 'alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'juniper', 'maple', 'vale', 'sol', 'spruce', 'ember', 'breeze', 'arbor', 'cove']));
       return card('Live آفلاین', 'مدل‌های TinyASR، Qwen3.5 و tiny-ava v2 را دانلود کن؛ بعد از نصب، Live کاملاً آفلاین کار می‌کند', `<div id="zz-live-offline-settings"><div class="zz-hint">در حال بارگذاری…</div></div>`)
-        + card('پرووایدر Live', 'کلید و مدل مخصوص گفتگوی صوتی Live', window.liveSettingsCardHTML ? window.liveSettingsCardHTML() : '')
         + card('مدل‌های پروایدر برای Live', 'یکی از پروایدرهای ثبت‌شده را برای گفتگوی صوتی Live انتخاب کن', `<div id="zz-live-prov-models"><div class="zz-hint">در حال بارگذاری…</div></div>`)
         + card('تنظیمات گفتگوی زنده', 'این تنظیمات در صفحه Live اعمال می‌شوند', `
           <div class="zz-row"><div class="inf"><div class="n">زبان پاسخ</div><div class="d">زبان تشخیص گفتار و پاسخ Live</div></div><select class="sel" id="zz-live-lang"><option value="auto" ${lang === 'auto' ? 'selected' : ''}>خودکار</option><option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></div>
@@ -426,7 +425,7 @@
       `);
     }
     if (k === 'chat') {
-      const chatProvs = S.providers.filter(p => !p.live);
+      const chatProvs = S.providers.filter(p => p && p.baseUrl);
       const opts = [...MODES.map(m => ({ id: m.id, name: 'حالت داخلی: ' + m.name })), ...chatProvs.map(p => ({ id: p.id, name: p.name + (p.model ? ' · ' + p.model : '') }))];
       const isLocalUrl = u => /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])/i.test(String(u || ''));
       const provHtml = !chatProvs.length
@@ -447,7 +446,7 @@
           }).join('');
       return card('پرووایدرهای مدل', 'سرویس‌های سازگار با OpenAI: OpenAI، OpenRouter، Groq، DeepSeek، Ollama، LM Studio و غیره',
         `<div class="zz-row" style="border-top:none"><div class="inf"></div><button class="btn primary" id="set-add-prov">${IC.plus}<span>افزودن پرووایدر</span></button></div>
-         <div id="set-prov-list">${provHtml}</div>` + (window.liveSettingsCardHTML ? window.liveSettingsCardHTML() : ''))
+         <div id="set-prov-list">${provHtml}</div>`)
         + card('پیش‌فرض‌ها', '', `
         ${row(`<div class="inf"><div class="n">مدل پیش‌فرض گفتگوهای جدید</div><div class="d">حالت داخلی یا یکی از پرووایدرهای سفارشی؛ از منوی کنار کادر پیام هم قابل تغییر است</div></div><select class="sel" data-def-prov>${opts.map(o => `<option value="${o.id}" ${S.settings.defaultProvider === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`)}
         ${toggleRow('autoscroll', 'اسکرول خودکار', 'دنبال کردن پیام‌های جدید')}
@@ -1144,14 +1143,14 @@
         } catch (e) {}
       };
       fill(); const rf = q('#zz-about-refresh'); if (rf) rf.onclick = fill;
-      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۸</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
-        <p>• طراحی جدید Live با صحنه تماس، کاراکترهای جدید ۱ تا ۴ و Audio Visualizer زنده پشت کاراکتر</p>
-        <p>• پاسخ‌دهی سریع‌تر: استریم توکن‌های مدل و پخش صدا جمله‌به‌جمله هم‌زمان با تولید پاسخ</p>
-        <p>• رفع حالت تشخیص خودکار با تشخیص سکوت و پایان نوبت مطمئن؛ شروع پاسخ بلافاصله بعد از پایان صحبت</p>
-        <p>• نام دستیار و نام صداها قابل تغییر در تنظیمات Live؛ کاراکتر Live قابل انتخاب</p>
-        <p>• افزودن Pocket-TTS فارسی (WebGPU/WASM) به لیست مدل‌ها برای بهترین کیفیت صدا</p>
-        <p>• دیکته صوتی در همه بخش‌ها: خانه، چت، Zuzo Bot، تحلیل تصویر و ایجنت؛ آفلاین با TinyASR و ابری با پرووایدر</p>
-        <p>• منوهای Live کنار هم و مرتب‌تر؛ حذف گزینه‌های اضافه و به‌روزرسانی آواتارهای پروفایل با کاراکترهای جدید</p>
+      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۹</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
+        <p>• رفع پس‌زمینه مشکی پشت کاراکتر در حالت «در حال فکر کردن» Live</p>
+        <p>• منوی Live ساده‌تر و خلوت‌تر شد؛ گزینه‌های اضافه داخل «گزینه‌های بیشتر» جمع شدند</p>
+        <p>• پاسخ‌های Live کامل‌تر و طولانی‌تر شدند (۲ تا ۵ جمله با جزئیات کافی)</p>
+        <p>• پرووایدرها و مدل‌های ثبت‌شده در هر بخش (چت، Live، تصویر، Mouse و ایجنت) بدون کلید جداگانه قابل استفاده‌اند</p>
+        <p>• تشخیص خودکار توانایی مدل‌ها برای گفتگو، بینایی، صدا و کدنویسی و انتخاب مدل مناسب هر بخش</p>
+        <p>• Pocket-TTS فقط با WebGPU اجرا می‌شود؛ در صورت نبود WebGPU به‌صورت خودکار و سریع از صدای tiny-ava استفاده می‌شود</p>
+        <p>• افزودن ورودی صوتی به بخش Mouse و رفع چند مشکل ظاهری صفحه Live</p>
         <p>• نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
     }
     try { if (window.__zzAfterSettings) window.__zzAfterSettings(focusSection, body); } catch (e) { console.error('settings hook', e); }

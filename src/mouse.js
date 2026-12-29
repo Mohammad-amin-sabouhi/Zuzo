@@ -290,6 +290,7 @@
             <div class="input-box zz-mch-box">
               <button class="model-chip" id="zm-model-chip" type="button" title="${T('انتخاب مدل', 'Choose model')}"><span id="zm-model-name">${T('انتخاب مدل', 'Choose model')}</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
               <textarea class="txt" id="zm-task-inp" rows="1" dir="auto" placeholder="${esc2(T('یک کار برای Mouse بنویس…', 'Write a task for Mouse…'))}"></textarea>
+              <button class="ib-btn" id="zm-mic" type="button" title="${T('دیکته', 'Dictate')}"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button class="ib-btn zz-mch-pause" id="zm-pause-btn" type="button" title="${T('مکث', 'Pause')}"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor" stroke="none"/></svg></button>
               <button class="ib-btn zz-mch-stop" id="zm-stop" type="button" title="${T('توقف', 'Stop')}"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></button>
               <button class="ib-btn ib-send" id="zm-send" type="button" title="${T('ارسال', 'Send')}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -304,6 +305,7 @@
         inp.addEventListener('input', () => { syncComposer(); });
         inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); onSend(); } });
       }
+      const micB = $('zm-mic'); if (micB) micB.onclick = () => { if (window.zzDictateTo) window.zzDictateTo('#zm-task-inp', 'mouse'); };
       const send = $('zm-send'); if (send) send.onclick = onSend;
       const stop = $('zm-stop'); if (stop) stop.onclick = onStop;
       const pauseB = $('zm-pause-btn'); if (pauseB) pauseB.onclick = onPause;
