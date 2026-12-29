@@ -7,6 +7,12 @@ const api = {
   storeSet: (state) => ipcRenderer.invoke('store:set', state),
 
   providerChatOnce: (provider, messages, opts) => ipcRenderer.invoke('provider:chatOnce', { provider, messages, opts }),
+  providerChatStream: (provider, messages, opts, onEvent) => {
+    const streamId = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+    const fn = (_e, data) => { if (data && data.streamId === streamId && typeof onEvent === 'function') { try { onEvent(data); } catch {} } };
+    ipcRenderer.on('provider:chatStream:event', fn);
+    return ipcRenderer.invoke('provider:chatStream', { provider, messages, opts, streamId }).finally(() => { try { ipcRenderer.removeListener('provider:chatStream:event', fn); } catch {} });
+  },
   providerTest: (provider) => ipcRenderer.invoke('provider:test', provider),
   providerModels: (provider) => ipcRenderer.invoke('provider:models', provider),
   mcpTest: (server) => ipcRenderer.invoke('mcp:test', server),

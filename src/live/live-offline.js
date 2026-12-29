@@ -18,7 +18,20 @@
     micCtx: null,
     micNode: null,
     micSrc: null,
+    micAnalyser: null,
     playCtx: null,
+    playAnalyser: null,
+    speechSeen: false,
+    silenceSince: 0,
+    turnStart: 0,
+    pocketWorker: null,
+    pocketReady: null,
+    pocketReadyResolve: null,
+    pocketReadyReject: null,
+    pocketDevice: '',
+    pocketWarned: false,
+    dict: null,
+    dictating: false,
     nextPlayTime: 0,
     ttsSources: [],
     ttsId: 0,
@@ -69,6 +82,7 @@
     'asr-fa': ['مدل گفتار فارسی TinyASR', 'Persian TinyASR model'],
     'asr-en': ['مدل گفتار انگلیسی + فارسی TinyASR', 'English + Persian TinyASR model'],
     'tts-core': ['صدای tiny-ava v2 (پریسا، مانا، مایا)', 'tiny-ava v2 voice (Parisa, Mana, Maya)'],
+    'pocket-tts': ['صدای Pocket-TTS فارسی (WebGPU)', 'Pocket-TTS Persian voice (WebGPU)'],
     'ort': ['موتور ONNX Runtime Web', 'ONNX Runtime Web engine'],
     'llm-08b': ['مغز گفتگو Qwen3.5-0.8B', 'Conversation brain Qwen3.5-0.8B'],
     'llm-2b': ['مغز گفتگو Qwen3.5-2B', 'Conversation brain Qwen3.5-2B'],
@@ -78,13 +92,14 @@
     'asr-fa': ['حدود ۳۶ مگابایت؛ فارسی با پشتیبانی انگلیسی داخل جمله', 'About 36 MB; Persian with inline English support'],
     'asr-en': ['حدود ۳۰ مگابایت؛ انگلیسی و فارسی برای مکالمه دوزبانه', 'About 30 MB; English and Persian for bilingual speech'],
     'tts-core': ['حدود ۴۸ مگابایت؛ سه صدا + G2P فارسی + واژه‌نامه انگلیسی', 'About 48 MB; three voices + Persian G2P + English lexicon'],
+    'pocket-tts': ['حدود ۱۹۸ مگابایت؛ صدای طبیعی فارسی با WebGPU و پشتیبان WASM', 'About 198 MB; natural Persian voice with WebGPU and WASM fallback'],
     'ort': ['حدود ۱۱ مگابایت؛ اجرای مدل صوتی روی CPU', 'About 11 MB; runs the voice model on CPU'],
     'llm-08b': ['حدود ۵۸۰ مگابایت؛ سبک‌ترین مدل Q4 برای سیستم‌های ضعیف', 'About 580 MB; lightest Q4 model for weak systems'],
     'llm-2b': ['حدود ۱.۲ گیگابایت؛ کیفیت بهتر برای سیستم‌های متوسط', 'About 1.2 GB; better quality for mid-range systems'],
   };
-  const COMP_ORDER = ['asr-core', 'asr-fa', 'asr-en', 'tts-core', 'ort', 'llm-08b', 'llm-2b'];
+  const COMP_ORDER = ['asr-core', 'asr-fa', 'asr-en', 'tts-core', 'pocket-tts', 'ort', 'llm-08b', 'llm-2b'];
   const REQUIRED_ALL = ['asr-core', 'asr-fa', 'asr-en', 'tts-core', 'ort', 'llm-08b'];
-  const COMP_SIZE = { 'asr-core': 3.9e6, 'asr-fa': 38e6, 'asr-en': 33e6, 'tts-core': 48e6, 'ort': 11e6, 'llm-08b': 532517120, 'llm-2b': 1280835840 };
+  const COMP_SIZE = { 'asr-core': 3.9e6, 'asr-fa': 38e6, 'asr-en': 33e6, 'tts-core': 48e6, 'pocket-tts': 198e6, 'ort': 11e6, 'llm-08b': 532517120, 'llm-2b': 1280835840 };
 
   function compInstalled(id) {
     const st = O.status && O.status.components && O.status.components[id];
@@ -98,9 +113,10 @@
     if (e.overall != null) return e.overall;
     return e.percent;
   }
-  function missingFor(lang, model) {
+  function missingFor(lang, model, voice) {
     const need = ['asr-core', 'tts-core', 'ort'];
     need.push(lang === 'en' ? 'asr-en' : 'asr-fa');
+    if (String(voice || '').startsWith('pocket')) need.push('pocket-tts');
     if (model === 'qwen3.5:2b') need.push('llm-2b');
     else if (model === 'qwen3.5:0.8b') need.push('llm-08b');
     else if (!((O.status && O.status.ollamaModels) || []).includes(model)) need.push('llm-08b');
@@ -121,7 +137,7 @@
   function updateLiveChips() {
     const bar = $('#lv-offline-bar'); if (!bar) return;
     const asrOk = compInstalled('asr-core') && (compInstalled('asr-fa') || compInstalled('asr-en'));
-    const ttsOk = compInstalled('tts-core') && compInstalled('ort');
+    const ttsOk = (compInstalled('tts-core') && compInstalled('ort')) || compInstalled('pocket-tts');
     const llmOk = compInstalled('llm-08b') || compInstalled('llm-2b');
     const set = (key, ok, label) => {
       const el = bar.querySelector('[data-lv-chip="' + key + '"]'); if (!el) return;
@@ -224,6 +240,7 @@
   function handleAsrEvents(m) {
     if (m.reset) { O.asrCommitted = ''; O.asrPartial = ''; }
     const evs = Array.isArray(m.ev) ? m.ev : [];
+    let eouHit = false;
     for (const e of evs) {
       if (!e || !e.type) continue;
       if (e.type === 'commit') {
@@ -236,12 +253,18 @@
       } else if (e.type === 'partial') {
         O.asrPartial = [wordsText(e.open), wordsText(e.tail)].filter(Boolean).join(' ');
       } else if (e.type === 'eou') {
-        if (Number(e.p) > 0.5 && O.active && O.state === 'listening' && !O.turnEnded && fullAsrText()) {
-          finishTurn();
-        }
+        if (Number(e.p) > 0.35) eouHit = true;
       }
     }
-    callBridge('partial', fullAsrText());
+    const text = fullAsrText();
+    if (O.dictating && O.dict) {
+      O.dict.text = text;
+      if (typeof O.dict.onPartial === 'function') { try { O.dict.onPartial(text); } catch (err) {} }
+      if (eouHit && text && !O.dict.stopping) finishDictation();
+      return;
+    }
+    if (eouHit && O.active && O.state === 'listening' && !O.turnEnded && text) finishTurn();
+    callBridge('partial', text);
   }
 
   function initTtsWorker() {
@@ -287,16 +310,75 @@
     }
     if (m.type === 'done') {
       if (m.id !== O.ttsId) return;
+      O.lastTtsStats = m.stats || null;
       O.ttsDone = true;
       maybeFinishTts();
       return;
     }
   }
 
+  function initPocketWorker() {
+    if (O.pocketReady) return O.pocketReady;
+    O.pocketReady = new Promise((resolve, reject) => {
+      O.pocketReadyResolve = resolve; O.pocketReadyReject = reject;
+      try { O.pocketWorker = new Worker('live/pockettts-worker.js'); }
+      catch (e) { reject(e); return; }
+      O.pocketWorker.onmessage = onPocketMessage;
+      O.pocketWorker.onerror = (e) => {
+        const err = new Error((e && e.message) || 'Pocket-TTS worker error');
+        if (O.pocketReadyReject) { O.pocketReadyReject(err); O.pocketReadyReject = null; }
+        O.pocketReady = null; O.pocketWorker = null;
+        if (O.ttsReject) { const r = O.ttsReject; O.ttsReject = null; r(err); }
+        callBridge('notice', T('خطای موتور صدای Pocket-TTS: ', 'Pocket-TTS voice engine error: ') + err.message);
+      };
+      O.pocketWorker.postMessage({ type: 'init', voice: O.voice === 'pocket_male' ? 'male_news' : 'female_short' });
+    });
+    return O.pocketReady;
+  }
+  function onPocketMessage(ev) {
+    const m = ev.data;
+    if (!m) return;
+    if (m.type === 'ready') {
+      O.pocketDevice = m.device || 'wasm';
+      if (O.pocketDevice === 'wasm' && !O.pocketWarned) {
+        O.pocketWarned = true;
+        callBridge('notice', T('WebGPU در دسترس نیست؛ Pocket-TTS به صدای tiny-ava برمی‌گردد.', 'WebGPU is unavailable; Pocket-TTS falls back to tiny-ava.'));
+      }
+      if (O.pocketReadyResolve) { O.pocketReadyResolve(); O.pocketReadyResolve = null; }
+      return;
+    }
+    if (m.type === 'status') {
+      if (m.text) callBridge('status', T('در حال آماده‌سازی Pocket-TTS… ', 'Preparing Pocket-TTS… ') + m.text);
+      return;
+    }
+    if (m.type === 'error') {
+      const err = new Error(m.message || 'Pocket-TTS error');
+      if (O.pocketReadyReject) { O.pocketReadyReject(err); O.pocketReadyReject = null; }
+      if (O.ttsReject) { const r = O.ttsReject; O.ttsReject = null; r(err); }
+      return;
+    }
+    if (m.type === 'chunk') {
+      if (m.id !== O.ttsId) return;
+      playTtsChunk(m.audio, 24000);
+      return;
+    }
+    if (m.type === 'done') {
+      if (m.id !== O.ttsId) return;
+      O.ttsDone = true;
+      maybeFinishTts();
+      return;
+    }
+  }
   function ensurePlayCtx() {
     if (!O.playCtx || O.playCtx.state === 'closed') {
       O.playCtx = new (window.AudioContext || window.webkitAudioContext)();
       O.nextPlayTime = 0;
+      try {
+        O.playAnalyser = O.playCtx.createAnalyser();
+        O.playAnalyser.fftSize = 256;
+        O.playAnalyser.smoothingTimeConstant = 0.78;
+        O.playAnalyser.connect(O.playCtx.destination);
+      } catch (e) { O.playAnalyser = null; }
     }
     if (O.playCtx.state === 'suspended') O.playCtx.resume().catch(() => {});
     return O.playCtx;
@@ -309,7 +391,7 @@
       buf.copyToChannel(audio, 0);
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(ctx.destination);
+      if (O.playAnalyser) src.connect(O.playAnalyser); else src.connect(ctx.destination);
       const now = ctx.currentTime;
       const startAt = Math.max(now + 0.02, O.nextPlayTime || 0);
       O.nextPlayTime = startAt + buf.duration;
@@ -328,7 +410,10 @@
     if (r) r();
   }
   function cancelTts() {
-    try { if (O.ttsWorker) O.ttsWorker.postMessage({ type: 'cancel', id: O.ttsId }); } catch (e) {}
+    const oldId = O.ttsId;
+    try { if (O.ttsWorker) O.ttsWorker.postMessage({ type: 'cancel', id: oldId }); } catch (e) {}
+    try { if (O.pocketWorker) O.pocketWorker.postMessage({ type: 'cancel', id: oldId }); } catch (e) {}
+    O.ttsId++;
     for (const s of O.ttsSources) { try { s.stop(); } catch (e) {} }
     O.ttsSources = [];
     O.ttsDone = false;
@@ -346,17 +431,25 @@
     return new Promise((resolve, reject) => {
       if (!O.active) { resolve(); return; }
       O.state = 'speaking'; callBridge('state', 'speaking');
-      initTtsWorker().then(() => {
+      const wantsPocket = String(O.voice || '').startsWith('pocket') && FA_RE.test(text);
+      const runTiny = () => initTtsWorker().then(() => {
         if (!O.active) { resolve(); return; }
         O.ttsId++;
         const id = O.ttsId;
-        O.ttsDone = false;
-        O.ttsResolve = resolve;
-        O.ttsReject = reject;
-        O.nextPlayTime = 0;
+        O.ttsDone = false; O.ttsResolve = resolve; O.ttsReject = reject; O.nextPlayTime = 0;
         O.ttsWorker.postMessage({ type: 'speak', id, text, voice: tinyVoiceFor(text), speed: 1.0, pitchShift: 0, pitchRange: 1.05 });
         setTimeout(() => { if (O.ttsResolve === resolve) { O.ttsResolve = null; O.ttsReject = null; resolve(); } }, Math.min(45000, 6000 + text.length * 120));
-      }).catch(err => { reject(err); });
+      });
+      const runPocket = () => initPocketWorker().then(() => {
+        if (!O.active) { resolve(); return; }
+        if (O.pocketDevice === 'wasm') return runTiny();
+        O.ttsId++;
+        const id = O.ttsId;
+        O.ttsDone = false; O.ttsResolve = resolve; O.ttsReject = reject; O.nextPlayTime = 0;
+        O.pocketWorker.postMessage({ type: 'synth', id, text, voice: O.voice === 'pocket_male' ? 'male_news' : 'female_short' });
+        setTimeout(() => { if (O.ttsResolve === resolve) { O.ttsResolve = null; O.ttsReject = null; resolve(); } }, Math.min(90000, 8000 + text.length * 180));
+      }).catch(err => { if (!O.pocketDevice) return runTiny(); throw err; });
+      (wantsPocket ? runPocket() : runTiny()).catch(err => { reject(err); });
     });
   }
 
@@ -382,6 +475,13 @@ registerProcessor("p",P)`;
     const node = new AudioWorkletNode(ctx, 'p');
     node.port.onmessage = ev => onMicChunk(ev.data);
     src.connect(node);
+    try {
+      const an = ctx.createAnalyser();
+      an.fftSize = 256;
+      an.smoothingTimeConstant = 0.78;
+      src.connect(an);
+      O.micAnalyser = an;
+    } catch (e) { O.micAnalyser = null; }
     if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
     O.micStream = stream; O.micCtx = ctx; O.micNode = node; O.micSrc = src;
   }
@@ -391,16 +491,43 @@ registerProcessor("p",P)`;
     try { if (O.micNode) O.micNode.disconnect(); } catch (e) {}
     try { if (O.micStream) O.micStream.getTracks().forEach(t => t.stop()); } catch (e) {}
     try { if (O.micCtx && O.micCtx.state !== 'closed') O.micCtx.close(); } catch (e) {}
-    O.micStream = null; O.micCtx = null; O.micNode = null; O.micSrc = null;
+    O.micStream = null; O.micCtx = null; O.micNode = null; O.micSrc = null; O.micAnalyser = null;
   }
   function onMicChunk(x) {
-    if (!O.active || O.muted || !x || !x.length) return;
+    if (!x || !x.length) return;
+    if (O.dictating && O.dict) {
+      let sum = 0;
+      for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
+      const rms = Math.sqrt(sum / x.length);
+      callBridge('level', rms);
+      if (O.asrWorker && !O.dict.stopping) {
+        try { O.asrWorker.postMessage({ type: 'audio', x }, [x.buffer]); } catch (e) {}
+      }
+      const now = performance.now();
+      if (rms > 0.02) { O.dict.speechSeen = true; O.dict.silenceSince = 0; }
+      else if (O.dict.speechSeen) {
+        if (!O.dict.silenceSince) O.dict.silenceSince = now;
+        else if (now - O.dict.silenceSince > 1200) finishDictation();
+      }
+      if (O.dict.speechSeen && now - O.dict.startedAt > 18000) finishDictation();
+      return;
+    }
+    if (!O.active || O.muted) return;
     let sum = 0;
     for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
     const rms = Math.sqrt(sum / x.length);
     callBridge('level', rms);
     if (O.state === 'listening' && O.asrWorker && !O.turnEnded) {
       try { O.asrWorker.postMessage({ type: 'audio', x }, [x.buffer]); } catch (e) {}
+      if (O.mode === 'auto') {
+        const now = performance.now();
+        if (rms > 0.02) { O.speechSeen = true; O.silenceSince = 0; }
+        else if (O.speechSeen) {
+          if (!O.silenceSince) O.silenceSince = now;
+          else if (now - O.silenceSince > 1100) finishTurn();
+        }
+        if (O.speechSeen && now - O.turnStart > 18000) finishTurn();
+      }
     } else if (O.state === 'speaking' && O.mode === 'auto') {
       const now = performance.now();
       if (rms > 0.075) {
@@ -424,6 +551,7 @@ registerProcessor("p",P)`;
     await loadAsrModel(m.file);
     if (!O.active) return;
     O.asrCommitted = ''; O.asrPartial = ''; O.turnEnded = false;
+    O.speechSeen = false; O.silenceSince = 0; O.turnStart = performance.now();
     O.state = 'listening'; callBridge('state', 'listening'); callBridge('partial', '');
     try { O.asrWorker.postMessage({ type: 'start', file: m.file, lang: m.code }); }
     catch (e) { callBridge('notice', T('شروع تشخیص گفتار ناموفق بود: ', 'Could not start speech recognition: ') + (e.message || e)); }
@@ -447,25 +575,26 @@ registerProcessor("p",P)`;
   function resumeListening() {
     if (!O.active) return;
     if (O.mode !== 'auto' || !O.micStream) { O.state = 'idle'; callBridge('state', 'idle'); return; }
-    O.turnEnded = false;
+    O.turnEnded = false; O.speechSeen = false; O.silenceSince = 0; O.turnStart = performance.now();
     startAsrSession().catch(err => { callBridge('notice', T('خطای گفتار: ', 'Speech error: ') + (err.message || err)); O.state = 'idle'; callBridge('state', 'idle'); });
   }
 
+  function assistantName() { const n = S.live && S.live.assistantName; return (n && String(n).trim()) || 'Zuzo'; }
   function systemPrompt() {
     const comp = (() => {
       const id = S.live && S.live.companion;
       return id && id !== 'zuzo' ? (S.bots || []).find(b => b.id === id) || null : null;
     })();
     const parts = [];
-    if (comp) parts.push(`You are “${comp.name}”, a Zuzo Bot.` + (comp.desc ? ` Your role: ${comp.desc}` : ''));
-    else parts.push('You are Zuzo, a helpful AI assistant on the user’s Windows desktop.');
-    parts.push('This is a LIVE VOICE conversation. Answer in 1–3 short, natural spoken sentences. No markdown, no lists, no code blocks. Ask a short follow-up question only when useful.');
+    if (comp) parts.push(`You are “${comp.name}”, a Zuzo Bot.` + (comp.desc ? ` ${comp.desc}` : ''));
+    else parts.push('You are ' + assistantName() + ', a friendly voice assistant.');
+    parts.push('Live voice chat: reply in 1–2 short spoken sentences, no markdown.');
     const forced = O.lang;
-    if (forced === 'fa') parts.push('Always answer in Persian.');
-    else if (forced === 'en') parts.push('Always answer in English.');
-    else parts.push(isFa() ? 'Answer in the user’s language (Persian if they speak Persian).' : 'Reply in the user’s language.');
+    if (forced === 'fa') parts.push('Answer in Persian.');
+    else if (forced === 'en') parts.push('Answer in English.');
+    else parts.push(isFa() ? 'Answer in Persian unless the user speaks English.' : 'Reply in the user’s language.');
     if (S.settings && S.settings.agent && S.settings.agent.persona) parts.push('Tone: ' + S.settings.agent.persona);
-    return parts.join('\n');
+    return parts.join(' ');
   }
 
   async function askLlm(text) {
@@ -473,27 +602,78 @@ registerProcessor("p",P)`;
     O.state = 'thinking'; callBridge('state', 'thinking');
     const provider = { baseUrl: 'http://127.0.0.1:11434/v1', apiKey: 'ollama', model: O.llmModel };
     const conv = (S.live && S.live.conv) || [];
-    const history = conv.filter(l => l.role === 'user' || l.role === 'assistant').slice(-13, -1).map(l => ({ role: l.role === 'user' ? 'user' : 'assistant', content: l.text }));
+    const history = conv.filter(l => l.role === 'user' || l.role === 'assistant').slice(-3, -1).map(l => ({ role: l.role === 'user' ? 'user' : 'assistant', content: l.text }));
     const messages = [{ role: 'system', content: systemPrompt() }, ...history, { role: 'user', content: text }];
     let answer = '';
+    let spokenLen = 0;
+    let ttsChain = Promise.resolve();
+    const enqueueSpeech = (chunk) => {
+      const s = String(chunk || '').trim();
+      if (!s || !/[A-Za-z؀-ۿ0-9]/.test(s)) return;
+      ttsChain = ttsChain.then(async () => {
+        if (!O.active || seq !== O.seq) return;
+        try { await speak(s); } catch (e) { callBridge('notice', T('خطای پخش صدا: ', 'Voice playback error: ') + (e.message || e)); }
+      });
+    };
+    const flushSentences = (final) => {
+      const rest = answer.slice(spokenLen);
+      if (!rest) return;
+      let cut = -1;
+      for (let i = 0; i < rest.length; i++) {
+        if (/[.!?؟…\n]/.test(rest[i])) {
+          let j = i + 1;
+          while (j < rest.length && /["')\]»]/.test(rest[j])) j++;
+          if (j < rest.length || final) { cut = j; break; }
+        }
+      }
+      if (cut < 0 && rest.length > 30) {
+        const m = rest.match(/[،,؛;][^،,؛;]*$/);
+        if (m && m.index > 8) cut = m.index + 1;
+      }
+      if (cut > 0) {
+        const chunk = rest.slice(0, cut).trim();
+        spokenLen += cut;
+        enqueueSpeech(chunk);
+        flushSentences(final);
+      } else if (final && rest.trim()) {
+        spokenLen = answer.length;
+        enqueueSpeech(rest.trim());
+      }
+    };
+    const onToken = (delta) => {
+      if (!delta) return;
+      answer += delta;
+      callBridge('assistantPartial', answer);
+      flushSentences(false);
+    };
     try {
-      const chatOpts = { maxTokens: 260, temperature: 0.7 };
+      const chatOpts = { maxTokens: 140, temperature: 0.7 };
       if (/^qwen3.5/i.test(O.llmModel)) chatOpts.reasoningEffort = 'none';
-      const r = await Z.providerChatOnce(provider, messages, chatOpts);
+      let r;
+      if (Z.providerChatStream) {
+        r = await Z.providerChatStream(provider, messages, chatOpts, (ev) => {
+          if (!O.active || seq !== O.seq) return;
+          if (ev && ev.type === 'token' && ev.text) onToken(ev.text);
+        });
+      } else {
+        r = await Z.providerChatOnce(provider, messages, chatOpts);
+        if (r && r.ok) onToken(String(r.text || ''));
+      }
       if (!O.active || seq !== O.seq) return;
       if (!r || !r.ok) {
         callBridge('notice', T('پاسخ مدل دریافت نشد: ', 'No answer from the model: ') + ((r && r.error) || ''));
         resumeListening(); return;
       }
-      answer = String(r.text || '').trim();
+      if (!answer) answer = String(r.content || r.text || '').trim();
+      if (!answer) answer = T('متوجه نشدم؛ دوباره بگو.', 'I did not catch that; say it again.');
+      flushSentences(true);
+      callBridge('assistant', answer);
+      await ttsChain;
     } catch (e) {
       if (!O.active || seq !== O.seq) return;
       callBridge('notice', T('خطا در پاسخ مدل: ', 'Model reply error: ') + (e.message || String(e)));
       resumeListening(); return;
     }
-    if (!answer) answer = T('متوجه نشدم؛ دوباره بگو.', 'I did not catch that; say it again.');
-    callBridge('assistant', answer);
-    try { await speak(answer); } catch (e) { callBridge('notice', T('خطای پخش صدا: ', 'Voice playback error: ') + (e.message || e)); }
     if (!O.active || seq !== O.seq) return;
     resumeListening();
   }
@@ -551,9 +731,9 @@ registerProcessor("p",P)`;
       O.lang = opts.lang || (S.live && S.live.lang) || 'auto';
       O.llmModel = opts.model || (S.live && S.live.offlineModel) || 'qwen3.5:0.8b';
       await refreshStatus();
-      const missing = missingFor(O.lang, O.llmModel);
+      const missing = missingFor(O.lang, O.llmModel, O.voice);
       if (missing.length) return { ok: false, missing, error: T('مدل‌های آفلاین نصب نیستند: ', 'Offline models are missing: ') + missingLabels(missing) };
-      O.active = true; O.seq++; O.turnEnded = false; O.state = 'idle';
+      O.active = true; O.seq++; O.turnEnded = false; O.state = 'idle'; O.speechSeen = false; O.silenceSince = 0; O.turnStart = performance.now();
       callBridge('state', 'idle'); callBridge('status', T('در حال آماده‌سازی مدل‌ها…', 'Preparing models…'));
       await ensureLlm();
       await loadAsrModel(asrModelFor(O.lang).file);
@@ -578,7 +758,7 @@ registerProcessor("p",P)`;
     try { if (O.asrWorker) O.asrWorker.postMessage({ type: 'stop' }); } catch (e) {}
     closeMic();
     try { if (O.playCtx && O.playCtx.state !== 'closed') O.playCtx.close(); } catch (e) {}
-    O.playCtx = null; O.ttsSources = []; O.ttsDone = false;
+    O.playCtx = null; O.playAnalyser = null; O.ttsSources = []; O.ttsDone = false;
     callBridge('partial', '');
     callBridge('state', 'idle');
   }
@@ -604,10 +784,69 @@ registerProcessor("p",P)`;
       O.turnEnded = false; startAsrSession().catch(() => {});
     }
   }
-  function setMode(mode) { O.mode = mode === 'ptt' ? 'ptt' : 'auto'; if (O.active && O.mode === 'ptt' && O.state === 'listening') { try { O.asrWorker.postMessage({ type: 'stop' }); } catch (e) {} O.state = 'idle'; callBridge('state', 'idle'); } }
-  function setVoice(v) { O.voice = v === 'mana' ? 'mana' : v === 'maya' ? 'maya' : 'parisa'; }
+  function setMode(mode) { O.mode = mode === 'ptt' ? 'ptt' : 'auto'; if (O.active && O.mode === 'ptt' && O.state === 'listening') { try { O.asrWorker.postMessage({ type: 'stop' }); } catch (e) {} O.state = 'idle'; callBridge('state', 'idle'); } else if (O.active && O.mode === 'auto' && O.micStream && O.state === 'idle' && !O.muted) { O.turnEnded = false; startAsrSession().catch(() => {}); } }
+  function setVoice(v) { O.voice = v === 'mana' ? 'mana' : v === 'maya' ? 'maya' : v === 'pocket' ? 'pocket' : v === 'pocket_male' ? 'pocket_male' : 'parisa'; }
   function setLang(l) { O.lang = l === 'en' ? 'en' : l === 'fa' ? 'fa' : 'auto'; }
   function setModel(m) { O.llmModel = String(m || '').trim() || 'qwen3.5:0.8b'; }
+
+  /* ============================================================
+     DICTATION (offline TinyASR, used by every composer)
+  ============================================================ */
+  function canDictate(lang) {
+    const need = ['asr-core', lang === 'en' ? 'asr-en' : 'asr-fa'];
+    return need.every(compInstalled);
+  }
+  async function dictateStart(opts) {
+    opts = opts || {};
+    if (O.dictating) return { ok: false, error: 'busy' };
+    if (O.active) return { ok: false, error: T('در حال گفتگوی زنده هستی', 'Live chat is active') };
+    if (!HASZ) return { ok: false, error: T('فقط در نسخه دسکتاپ', 'Desktop app only') };
+    await refreshStatus();
+    const lang = opts.lang === 'en' ? 'en' : opts.lang === 'fa' ? 'fa' : 'auto';
+    if (!canDictate(lang)) return { ok: false, missing: missingFor(lang, O.llmModel, O.voice).filter(id => id.startsWith('asr')), error: T('مدل گفتار آفلاین نصب نیست', 'Offline speech model is not installed') };
+    const m = asrModelFor(lang);
+    try {
+      await loadAsrModel(m.file);
+      await openMic();
+      O.asrCommitted = ''; O.asrPartial = '';
+      O.dict = { active: true, lang, modelFile: m.file, modelLang: m.code, text: '', speechSeen: false, silenceSince: 0, startedAt: performance.now(), stopping: false, onPartial: opts.onPartial || null, onDone: opts.onDone || null };
+      O.dictating = true;
+      O.asrWorker.postMessage({ type: 'start', file: m.file, lang: m.code });
+      return { ok: true };
+    } catch (e) {
+      O.dictating = false; O.dict = null; closeMic();
+      return { ok: false, error: e.message || String(e) };
+    }
+  }
+  async function finishDictation() {
+    const d = O.dict;
+    if (!d || d.stopping) return;
+    d.stopping = true;
+    try {
+      if (O.asrWorker) {
+        const p = new Promise(resolve => { O.asrStopWait = { resolve }; setTimeout(() => { if (O.asrStopWait) { O.asrStopWait = null; resolve(); } }, 500); });
+        O.asrWorker.postMessage({ type: 'stop' });
+        await p;
+      }
+    } catch (e) {}
+    const text = (d.text || fullAsrText() || '').replace(/s+/g, ' ').trim();
+    O.dictating = false; O.dict = null;
+    closeMic();
+    if (typeof d.onDone === 'function') { try { d.onDone(text); } catch (e) {} }
+  }
+  function stopDictation() { if (O.dictating) finishDictation(); }
+
+  function spectrum() {
+    let an = null;
+    if (O.state === 'speaking' && O.playAnalyser) an = O.playAnalyser;
+    else if (O.micAnalyser) an = O.micAnalyser;
+    if (!an) return null;
+    try {
+      const data = new Uint8Array(an.frequencyBinCount);
+      an.getByteFrequencyData(data);
+      return data;
+    } catch (e) { return null; }
+  }
 
   /* ============================================================
      SETTINGS UI
@@ -754,5 +993,6 @@ registerProcessor("p",P)`;
   window.ZZ_OFFLINE_LIVE = {
     start, stop, sendText, interrupt, pttDown, pttUp, setMode, setMuted, setVoice, setLang, setModel,
     refreshStatus, status: () => O.status, state: () => O, missingFor, compInstalled, downloadOne, downloadAll, ollamaModels: () => ((O.status && O.status.ollamaModels) || []),
+    spectrum, canDictate, dictateStart, stopDictation, assistantName,
   };
 })();

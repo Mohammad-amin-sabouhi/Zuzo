@@ -22,7 +22,7 @@
       },
       appearance: { accent: '#1d9bf0', charColor: '#f5f2ef', iconStyle: 'default', chatBg: 'none', chatBgImage: '', chatBgDim: 0.34, themePreset: 'default', chatBgBlur: 0, chatBgFit: 'cover', chatBgFluted: false },
       plugins: { web: true, memory: true, voice: true, files: true },
-      live: { companion: 'zuzo', conv: [] },
+      live: { companion: 'zuzo', conv: [], assistantName: '', voiceNames: {}, character: '1' },
       mouse: { endpoint: 'http://127.0.0.1:11434', kind: 'ollama', providerName: 'Ollama', model: '', task: '', chat: [] },
       sidePanel: { open: false, tab: 'files' },
       motion: { icons: true, menus: true, startup: true, thinking: true, blur: true },

@@ -129,7 +129,7 @@ async function listModels(provider) {
  * Streaming chat completion with OpenAI-compatible SSE and tool_calls.
  * onEvent: {type:'token', text} | {type:'reason', text} | {type:'usage', usage}
  */
-async function streamChat(provider, { messages, tools, toolChoice, temperature, maxTokens, signal, onEvent }) {
+async function streamChat(provider, { messages, tools, toolChoice, temperature, maxTokens, reasoningEffort, signal, onEvent }) {
   const body = {
     model: provider.model || 'gpt-4o-mini',
     messages,
@@ -143,6 +143,7 @@ async function streamChat(provider, { messages, tools, toolChoice, temperature, 
   else if (temperature != null) body.temperature = temperature;
   if (provider.maxTokens) body.max_tokens = Number(provider.maxTokens);
   else if (maxTokens) body.max_tokens = maxTokens;
+  if (reasoningEffort) body.reasoning_effort = reasoningEffort;
 
   const res = await postChat(provider, body, signal);
   if (!res.ok) {

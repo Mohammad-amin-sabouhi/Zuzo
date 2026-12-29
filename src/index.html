@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: zuzo-local: zuzo-live:; style-src 'self' 'unsafe-inline'; script-src 'self' blob: zuzo-live: 'wasm-unsafe-eval'; font-src 'self' data:; connect-src 'self' zuzo-live: http://127.0.0.1:11434 http://localhost:11434; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: zuzo-local: zuzo-live:; style-src 'self' 'unsafe-inline'; script-src 'self' blob: zuzo-live: 'wasm-unsafe-eval'; font-src 'self' data:; connect-src 'self' zuzo-live: http://127.0.0.1:11434 http://localhost:11434; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob: zuzo-live:">
 <title>Zuzo</title>
 <link rel="icon" href="../assets/favicon.png">
 <style>
@@ -634,6 +634,7 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
     <div class="inner">
       <div class="input-box">
         <textarea class="txt" id="agent-input" rows="1" placeholder="پیام خود را بنویسید..."></textarea>
+        <button class="ib-btn" id="agent-mic" title="دیکته"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
         <button class="ib-btn ib-send" id="agent-send" title="ارسال" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </div>
       <div class="agent-note">این پیام‌ها هم‌زمان در صفحه چت این Zuzo Bot برای صاحب اکانت هم ظاهر می‌شوند</div>
@@ -857,6 +858,7 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
             <div class="input-box">
               <button class="ib-btn" id="bot-plus" title="پیوست"><svg class="ic" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14 7.5"/></svg></button>
               <textarea class="txt" id="bot-input" rows="1" placeholder="پیامت را به این Bot بنویس..."></textarea>
+              <button class="ib-btn" id="bot-mic" title="دیکته"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
               <button class="ib-btn ib-send" id="bot-send" title="ارسال" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
             </div>
             <div class="att-chips" id="bot-atts" style="display:none"></div>

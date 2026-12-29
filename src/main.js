@@ -194,6 +194,20 @@ function registerIpc() {
     try { return { ok: true, ...(await providers.chatOnce(provider, messages || [], opts || {})) }; }
     catch (e) { return { ok: false, error: e.message || String(e) }; }
   });
+  handle('provider:chatStream', async (event, { provider, messages, opts, streamId }) => {
+    const sender = event.sender;
+    const send = (ev) => { try { if (!sender.isDestroyed()) sender.send('provider:chatStream:event', { streamId, ...ev }); } catch {} };
+    try {
+      const r = await providers.streamChat(provider, {
+        messages: messages || [],
+        temperature: opts && opts.temperature,
+        maxTokens: opts && opts.maxTokens,
+        reasoningEffort: opts && opts.reasoningEffort,
+        onEvent: send,
+      });
+      return { ok: true, ...r };
+    } catch (e) { return { ok: false, error: e.message || String(e) }; }
+  });
   handle('provider:test', async (_e, provider) => providers.testProvider(provider));
   handle('provider:models', async (_e, provider) => {
     try { return { ok: true, models: await providers.listModels(provider) }; }

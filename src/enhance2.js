@@ -292,7 +292,7 @@
           </div>
         </div>
         <div class="zz-row" style="align-items:flex-start"><div class="inf"><div class="n">آواتارهای آماده</div><div class="d">یکی از آواتارهای کاراکتری را انتخاب کن</div></div>
-          <div class="zz-avatar-grid">${Array.from({ length: 10 }, (_, i) => { const p = '../assets/avatars/avatar-' + String(i + 1).padStart(2, '0') + '.jpg'; return `<button type="button" class="zz-avatar-opt${S.userAvatar === p ? ' on' : ''}" data-avatar="${p}" title="آواتار ${i + 1}"><img src="${p}" alt="آواتار ${i + 1}"></button>`; }).join('')}</div>
+          <div class="zz-avatar-grid">${Array.from({ length: 4 }, (_, i) => { const p = '../assets/avatars/avatar-' + String(i + 1).padStart(2, '0') + '.jpg'; return `<button type="button" class="zz-avatar-opt${S.userAvatar === p ? ' on' : ''}" data-avatar="${p}" title="آواتار ${i + 1}"><img src="${p}" alt="آواتار ${i + 1}"></button>`; }).join('')}</div>
         </div>
         <div class="zz-row"><div class="inf"><div class="n">نام نمایشی</div><div class="d">در پیام‌ها، سایدبار و منوی حساب</div></div><input class="inp" id="zz-prof-name" value="${esc(S.userName || '')}" maxlength="40" placeholder="نام تو" style="max-width:240px"></div>
         <div class="zz-row"><div class="inf"><div class="n">بیو / عنوان</div><div class="d">یک جمله کوتاه درباره خودت (اختیاری)</div></div><input class="inp" id="zz-prof-bio" value="${esc(S.userBio || '')}" maxlength="80" placeholder="مثلاً توسعه‌دهنده" style="max-width:280px"></div>
@@ -312,6 +312,10 @@
           <div class="zz-row"><div class="inf"><div class="n">زبان پاسخ</div><div class="d">زبان تشخیص گفتار و پاسخ Live</div></div><select class="sel" id="zz-live-lang"><option value="auto" ${lang === 'auto' ? 'selected' : ''}>خودکار</option><option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></div>
           <div class="zz-row"><div class="inf"><div class="n">صدای TTS</div><div class="d">صدای پاسخ‌های صوتی Live</div></div><select class="sel" id="zz-live-voice">${voices.map(v => `<option value="${esc(v)}" ${v === voice ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
           <div class="zz-row"><div class="inf"><div class="n">همراه Live</div><div class="d">Zuzo یا یکی از Botهای ساخته‌شده</div></div><select class="sel" id="zz-live-comp"><option value="zuzo" ${comp === 'zuzo' ? 'selected' : ''}>Zuzo</option>${(S.bots || []).map(b => `<option value="${esc(b.id)}" ${comp === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>
+        `)
+        + card('نام‌ها', 'نام دستیار و صداها را خودت انتخاب کن', `
+          <div class="zz-row"><div class="inf"><div class="n">نام دستیار</div><div class="d">در صفحه Live و گفتگو نمایش داده می‌شود</div></div><input class="inp" id="zz-live-name" value="${esc((S.live && S.live.assistantName) || '')}" placeholder="Zuzo" maxlength="30" style="max-width:220px"></div>
+          <div class="zz-row" style="align-items:flex-start"><div class="inf"><div class="n">نام صداها</div><div class="d">نام دلخواه برای هر صدا</div></div><div class="zz-live-vnames">${[['parisa','پریسا'],['mana','مانا'],['maya','مایا'],['pocket','پاکت زنانه'],['pocket_male','پاکت مردانه']].map(([k,d])=>`<label class="zz-live-vname"><span>${d}</span><input class="inp" data-live-vname="${k}" value="${esc(((S.live&&S.live.voiceNames)||{})[k]||'')}" placeholder="${d}" maxlength="24"></label>`).join('')}</div></div>
         `)
         + card('مدل لوکال برای Live', 'مدل‌های نصب‌شده روی این کامپیوتر را برای Live انتخاب کن؛ میکروفون با تشخیص گفتار مرورگر کار می‌کند', `
           <div id="zz-live-local-box"><div class="zz-hint">در حال جست‌وجوی مدل‌های لوکال…</div></div>
@@ -1140,13 +1144,14 @@
         } catch (e) {}
       };
       fill(); const rf = q('#zz-about-refresh'); if (rf) rf.onclick = fill;
-      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۷</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
-        <p>• Live آفلاین کامل: میکروفون → TinyASR (فارسی/انگلیسی) → Qwen3.5-0.8B/2B با Ollama → tiny-ava v2 (پریسا، مانا، مایا) → اسپیکر</p>
-        <p>• دانلود خودکار مدل‌ها از تنظیمات Live با پیشرفت زنده، تیک نصب، لغو، حذف و دکمه «دانلود همه ضروری‌ها»</p>
-        <p>• حالت تشخیص خودکار با VAD و پایان نوبت، حالت نگه‌داشتن برای صحبت، قطع صحبت وسط پاسخ و حافظه چندنوبتی</p>
-        <p>• نمایش زنده متن در حال تشخیص، انتخاب صدا/زبان/مدل مغز و سوییچ بین Live آفلاین و ابری</p>
-        <p>• پشتیبانی از WebAssembly و ONNX Runtime آفلاین با پروتکل داخلی zuzo-live و CSP به‌روز</p>
-        <p>• رفع باگ انتخاب مدل لوکال، بررسی کامل بودن دانلود و تشخیص خطای ساخت مدل در Ollama</p>
+      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۸</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
+        <p>• طراحی جدید Live با صحنه تماس، کاراکترهای جدید ۱ تا ۴ و Audio Visualizer زنده پشت کاراکتر</p>
+        <p>• پاسخ‌دهی سریع‌تر: استریم توکن‌های مدل و پخش صدا جمله‌به‌جمله هم‌زمان با تولید پاسخ</p>
+        <p>• رفع حالت تشخیص خودکار با تشخیص سکوت و پایان نوبت مطمئن؛ شروع پاسخ بلافاصله بعد از پایان صحبت</p>
+        <p>• نام دستیار و نام صداها قابل تغییر در تنظیمات Live؛ کاراکتر Live قابل انتخاب</p>
+        <p>• افزودن Pocket-TTS فارسی (WebGPU/WASM) به لیست مدل‌ها برای بهترین کیفیت صدا</p>
+        <p>• دیکته صوتی در همه بخش‌ها: خانه، چت، Zuzo Bot، تحلیل تصویر و ایجنت؛ آفلاین با TinyASR و ابری با پرووایدر</p>
+        <p>• منوهای Live کنار هم و مرتب‌تر؛ حذف گزینه‌های اضافه و به‌روزرسانی آواتارهای پروفایل با کاراکترهای جدید</p>
         <p>• نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
     }
     try { if (window.__zzAfterSettings) window.__zzAfterSettings(focusSection, body); } catch (e) { console.error('settings hook', e); }

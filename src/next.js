@@ -571,6 +571,7 @@
           <div class="zz-vs-conv" id="vs-conv">${conv.length ? conv.map(l => `<div class="zz-vs-line ${l.role}"><div class="zz-vs-line-h">${l.role === 'user' ? T('تو', 'You') : T('مدل', 'Model')}</div><div class="zz-vs-line-t" dir="auto">${esc(l.text)}</div></div>`).join('') : `<div class="zz-vs-empty">${IC.chat}<span>${T('سوال خودت را درباره تصویر بنویس.', 'Write your question about the image.')}</span></div>`}</div>
           <form class="zz-vs-form" id="vs-form" autocomplete="off">
             <textarea class="txt" id="vs-q" rows="2" dir="auto" placeholder="${T('سوال خود را درباره تصویر بنویس...', 'Ask a question about the image...')}"></textarea>
+            <button type="button" class="ib-btn" id="vs-mic" title="دیکته"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
             <button type="submit" class="btn primary" id="vs-send" ${VIS.busy ? 'disabled' : ''}>${VIS.busy ? T('در حال تحلیل…', 'Analyzing…') : T('تحلیل کن', 'Analyze')}</button>
           </form>
         </div>
@@ -601,6 +602,7 @@
     };
     const clr = $('#vs-clear', root); if (clr) clr.onclick = () => { VIS.image = ''; VIS.name = ''; renderVisionPage(); };
     const cc = $('#vs-clear-conv', root); if (cc) cc.onclick = () => { S.vision = Object.assign({ providerId: '', conv: [] }, S.vision || {}, { conv: [] }); save(); renderVisionPage(); };
+    const vm = $('#vs-mic', root); if (vm) vm.onclick = () => { if (window.zzDictateTo) window.zzDictateTo('#vs-q', 'vision'); };
     const form = $('#vs-form', root);
     if (form) form.onsubmit = e => { e.preventDefault(); sendVision(); };
     const q = $('#vs-q', root);
