@@ -93,6 +93,14 @@ const api = {
   localModelsPull: (opts) => ipcRenderer.invoke('localmodels:pull', opts),
   localModelsCancelPull: () => ipcRenderer.invoke('localmodels:cancelPull'),
   onLocalModelsEvent: (cb) => { const fn = (_e, data) => cb(data); ipcRenderer.on('localmodels:event', fn); return () => ipcRenderer.removeListener('localmodels:event', fn); },
+
+  /* Offline Live models */
+  liveModelsStatus: () => ipcRenderer.invoke('live:modelsStatus'),
+  liveModelsDownload: (id) => ipcRenderer.invoke('live:modelsDownload', id),
+  liveModelsCancel: () => ipcRenderer.invoke('live:modelsCancel'),
+  liveModelsDelete: (id) => ipcRenderer.invoke('live:modelsDelete', id),
+  liveLlmPrepare: () => ipcRenderer.invoke('live:llmPrepare'),
+  onLiveModelsEvent: (cb) => { const fn = (_e, data) => cb(data); ipcRenderer.on('live:models:event', fn); return () => ipcRenderer.removeListener('live:models:event', fn); },
 };
 
 contextBridge.exposeInMainWorld('zuzo', api);

@@ -644,6 +644,10 @@
   function browserSTT() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
   function liveLang() { return (S.live && S.live.lang) || 'auto'; }
   function liveVoice() { const lp = liveProvider(); return (S.live && S.live.voice) || (lp && lp.voice) || 'alloy'; }
+  function liveEngine() { return (S.live && S.live.engine) === 'cloud' ? 'cloud' : 'offline'; }
+  function liveMode() { return (S.live && S.live.mode) === 'ptt' ? 'ptt' : 'auto'; }
+  function liveOfflineVoice() { return (S.live && S.live.offlineVoice) || 'parisa'; }
+  function liveOfflineModel() { return (S.live && S.live.offlineModel) || 'qwen3.5:0.8b'; }
 
   function liveCompanion() {
     const id = S.live && S.live.companion;
@@ -685,56 +689,107 @@
     const lp = liveProvider();
     const comp = liveCompanion();
     const cName = comp ? comp.name : 'Zuzo';
-    const voices = Array.from(new Set([liveVoice(), ...VOICES]));
     const lang = liveLang();
+    const eng = liveEngine();
+    const mode = liveMode();
+    const ovoice = liveOfflineVoice();
+    const omodel = liveOfflineModel();
     root.innerHTML = `
       <div class="zz-live-head">
         <div><h2>Live</h2><p class="zz-live-sub">${t('گفتگوی صوتی زنده با هوش مصنوعی — صحبت کن و Live جواب می‌دهد', 'Live voice chat with AI — speak and Live answers')}</p></div>
         <div class="sp"></div>
-        <button type="button" class="btn ghost zz-live-prov-btn" id="lv-model-btn">${IC.brain}<span id="lv-model-name">${esc(liveModelLabel())}</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="zz-live-engine" id="lv-engine">
+          <button type="button" data-lv-engine="offline" class="${eng === 'offline' ? 'on' : ''}">${t('آفلاین', 'Offline')}</button>
+          <button type="button" data-lv-engine="cloud" class="${eng === 'cloud' ? 'on' : ''}">${t('ابری', 'Cloud')}</button>
+        </div>
+        ${eng === 'cloud' ? `<button type="button" class="btn ghost zz-live-prov-btn" id="lv-model-btn">${IC.brain}<span id="lv-model-name">${esc(liveModelLabel())}</span><svg class="ic" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>` : ''}
       </div>
+      ${eng === 'offline' ? `<div class="zz-live-offline-bar" id="lv-offline-bar">
+        <span class="zz-live-chip" data-lv-chip="asr"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('گفتار', 'Speech')}</span></span>
+        <span class="zz-live-chip" data-lv-chip="llm"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('مغز', 'Brain')}</span></span>
+        <span class="zz-live-chip" data-lv-chip="tts"><span class="zz-live-chip-dot"></span><span class="zz-live-chip-t">${t('صدا', 'Voice')}</span></span>
+        <button type="button" class="zz-link" id="lv-offline-setup">${t('مدل‌ها و دانلود', 'Models & download')}</button>
+      </div>` : ''}
       <div class="zz-live-stage" id="lv-stage">
         <div class="zz-live-aura"><span class="zz-live-ring r1"></span><span class="zz-live-ring r2"></span>
           <div class="zz-live-disc" id="lv-disc"><agent-buddy color="${esc(charColor())}" mood="${liveMood()}" style="width:136px"></agent-buddy></div>
         </div>
         <div class="zz-live-name">${esc(cName)} <span class="zz-live-role">${comp ? 'Zuzo Bot' : 'Zuzo'}</span></div>
         <div class="zz-live-status"><span class="zz-live-dot"></span><span id="lv-status-txt">${esc(liveStatusText())}</span><span class="zz-live-time" id="lv-time"></span></div>
+        ${eng === 'offline' ? `<div class="zz-live-opts" id="lv-offline-opts">
+          <div class="zz-live-seg" id="lv-mode">
+            <button type="button" data-lv-mode="auto" class="${mode === 'auto' ? 'on' : ''}">${t('تشخیص خودکار', 'Auto')}</button>
+            <button type="button" data-lv-mode="ptt" class="${mode === 'ptt' ? 'on' : ''}">${t('نگه‌داشتن برای صحبت', 'Push to talk')}</button>
+          </div>
+          <select class="sel" id="lv-offline-voice" title="${t('صدا', 'Voice')}">
+            <option value="parisa" ${ovoice === 'parisa' ? 'selected' : ''}>${t('پریسا (فارسی)', 'Parisa (Persian)')}</option>
+            <option value="mana" ${ovoice === 'mana' ? 'selected' : ''}>${t('مانا (فارسی)', 'Mana (Persian)')}</option>
+            <option value="maya" ${ovoice === 'maya' ? 'selected' : ''}>${t('مایا (انگلیسی)', 'Maya (English)')}</option>
+          </select>
+          <select class="sel" id="lv-offline-lang" title="${t('زبان', 'Language')}">
+            <option value="auto" ${lang === 'auto' ? 'selected' : ''}>${t('خودکار', 'Auto')}</option>
+            <option value="fa" ${lang === 'fa' ? 'selected' : ''}>${t('فارسی', 'Persian')}</option>
+            <option value="en" ${lang === 'en' ? 'selected' : ''}>English</option>
+          </select>
+          <select class="sel" id="lv-offline-model" title="${t('مدل مغز', 'Brain model')}">
+            <option value="qwen3.5:0.8b" ${omodel === 'qwen3.5:0.8b' ? 'selected' : ''}>Qwen3.5-0.8B</option>
+            <option value="qwen3.5:2b" ${omodel === 'qwen3.5:2b' ? 'selected' : ''}>Qwen3.5-2B</option>
+          </select>
+        </div>` : ''}
+        <div class="zz-live-partial" id="lv-partial"></div>
         <div class="zz-live-bars" id="lv-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="zz-live-controls">
           <button type="button" class="zz-live-ctl" id="lv-mute" title="${t('بی‌صدا کردن میکروفون', 'Mute microphone')}">${IC.mic}</button>
           <button type="button" class="zz-live-ctl main" id="lv-call"><span class="zz-live-call-ic">${IC.mic}</span><span id="lv-call-txt">${t('شروع گفتگوی زنده', 'Start live chat')}</span></button>
+          <button type="button" class="zz-live-ctl" id="lv-interrupt" title="${t('قطع صحبت', 'Interrupt')}" style="display:none">${IC.x}</button>
           <button type="button" class="zz-live-ctl danger" id="lv-end" title="${t('پایان گفتگو', 'End live chat')}" style="display:none">${IC.x}</button>
         </div>
         <form class="zz-live-text" id="lv-text-form" autocomplete="off">
           <input id="lv-text" dir="auto" placeholder="${t('یا اینجا تایپ کن...', 'Or type here...')}">
           <button type="submit" class="zz-live-send" title="${t('ارسال', 'Send')}">${IC.send}</button>
         </form>
-        ${!lp ? `<div class="zz-live-warn">${t('برای شروع، در تنظیمات Live کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, set the Live API key or pick a local model in Settings.')} <button type="button" class="zz-link" id="lv-setup">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
+        ${eng === 'offline' ? `<div class="zz-live-warn" id="lv-offline-warn" style="display:none">${t('مدل‌های آفلاین نصب نیستند؛ از تنظیمات Live دانلودشان کن.', 'Offline models are missing; download them in Live settings.')} <button type="button" class="zz-link" id="lv-offline-setup2">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
+        ${eng === 'cloud' && !lp ? `<div class="zz-live-warn">${t('برای شروع، در تنظیمات Live کلید API را ثبت کن یا یک مدل لوکال انتخاب کن.', 'To start, set the Live API key or pick a local model in Settings.')} <button type="button" class="zz-link" id="lv-setup">${t('تنظیمات Live', 'Live settings')}</button></div>` : ''}
         ${!pluginsOn().voice ? `<div class="zz-live-warn">${t('پلاگین صدا و Live خاموش است. از منوی پرامپت ← پلاگین‌ها روشنش کن.', 'The Voice & Live plugin is off. Turn it on in the prompt menu → Plugins.')}</div>` : ''}
       </div>
       <div class="zz-live-trans" id="lv-trans">${liveConvHTML()}</div>`;
     bindLive();
     updateLiveUI();
+    if (window.ZZ_OFFLINE_LIVE) { try { window.ZZ_OFFLINE_LIVE.refreshStatus(); } catch (e) {} }
   }
   function updateLiveUI() {
     const st = $('#lv-stage'); if (!st) return;
+    const eng = liveEngine();
     st.classList.toggle('active', LV.active);
     st.classList.remove('idle', 'listening', 'thinking', 'speaking', 'error', 'muted'); st.classList.add(LV.state);
     if (LV.muted) st.classList.add('muted');
     const stt = $('#lv-status-txt'); if (stt) stt.textContent = liveStatusText();
-    const ct = $('#lv-call-txt'); if (ct) ct.textContent = LV.active ? t('پایان گفتگوی زنده', 'End live chat') : t('شروع گفتگوی زنده', 'Start live chat');
+    const ct = $('#lv-call-txt');
+    if (ct) {
+      if (eng === 'offline') {
+        if (liveMode() === 'ptt') ct.textContent = LV.active ? t('برای صحبت نگه دار', 'Hold to talk') : t('شروع گفتگوی آفلاین', 'Start offline chat');
+        else ct.textContent = LV.active ? t('پایان گفتگوی زنده', 'End live chat') : t('شروع گفتگوی آفلاین', 'Start offline chat');
+      } else ct.textContent = LV.active ? t('پایان گفتگوی زنده', 'End live chat') : t('شروع گفتگوی زنده', 'Start live chat');
+    }
     const call = $('#lv-call'); if (call) call.classList.toggle('on', LV.active);
     const mute = $('#lv-mute'); if (mute) { mute.classList.toggle('on', LV.muted); mute.disabled = !LV.active || LV.noMic; mute.innerHTML = LV.muted ? IC.eyeOff : IC.mic; }
     const bars = $('#lv-bars');
     if (bars) {
       bars.classList.toggle('on', LV.active && (LV.state === 'listening' || LV.state === 'speaking'));
-      if (LV.state !== 'listening') $$('i', bars).forEach(i => { i.style.height = ''; });
+      if (LV.state !== 'listening' && LV.state !== 'speaking') $$('i', bars).forEach(i => { i.style.height = ''; });
     }
     const ab = $('#lv-disc agent-buddy'); if (ab) ab.setAttribute('mood', liveMood());
     const endB = $('#lv-end'); if (endB) endB.style.display = LV.active ? '' : 'none';
+    const intr = $('#lv-interrupt'); if (intr) intr.style.display = (eng === 'offline' && LV.active && (LV.state === 'thinking' || LV.state === 'speaking')) ? '' : 'none';
     const mn = $('#lv-model-name'); if (mn) mn.textContent = liveModelLabel();
     const langSel = $('#lv-lang'); if (langSel && document.activeElement !== langSel) langSel.value = liveLang();
     const voiceSel = $('#lv-voice'); if (voiceSel && document.activeElement !== voiceSel) voiceSel.value = liveVoice();
+    const ow = $('#lv-offline-warn');
+    if (ow) {
+      let missing = [];
+      try { if (window.ZZ_OFFLINE_LIVE) missing = window.ZZ_OFFLINE_LIVE.missingFor(liveLang(), liveOfflineModel()); } catch (e) {}
+      ow.style.display = missing.length ? '' : 'none';
+    }
   }
   function isLocalLp(lp) { return !!(lp && lp.local); }
   function liveModelLabel() {
@@ -857,6 +912,19 @@
     opts = opts || {};
     if (LV.active) return true;
     if (!pluginsOn().voice) { toast(t('پلاگین صدا و Live خاموش است', 'The Voice & Live plugin is off')); return false; }
+    if (liveEngine() === 'offline') {
+      if (!window.ZZ_OFFLINE_LIVE) { toast(t('موتور Live آفلاین در دسترس نیست', 'Offline Live engine is not available')); return false; }
+      LV.active = true; LV.ended = false; LV.muted = false; LV.noMic = opts.mic === false; LV.state = 'idle';
+      LV.seq++; LV.busy = false; LV.level = 0;
+      setLiveTimer(); updateLiveUI();
+      const r = await window.ZZ_OFFLINE_LIVE.start({ mic: opts.mic !== false, mode: liveMode(), voice: liveOfflineVoice(), lang: liveLang(), model: liveOfflineModel() });
+      if (!r || !r.ok) {
+        LV.active = false; LV.ended = true; LV.state = 'idle'; clearInterval(LV.timer); LV.timer = null; updateLiveUI();
+        if (r && r.missing) toast(t('مدل‌های آفلاین نصب نیستند؛ از تنظیمات Live دانلودشان کن', 'Offline models are missing; download them in Live settings'));
+        return false;
+      }
+      return true;
+    }
     const lp = liveProvider();
     if (!lp) { toast(t('اول کلید API اختصاصی Live را ثبت کن', 'Register the dedicated Live API key first')); liveProviderModal(null, () => renderLivePage()); return false; }
     LV.active = true; LV.ended = false; LV.muted = false; LV.noMic = false; LV.state = 'idle';
@@ -1101,6 +1169,7 @@
   }
   function stopLive(silent) {
     if (!LV.active && !LV.ended && !lvStream) return;
+    try { if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.stop(); } catch (e) {}
     LV.ended = true; LV.active = false; LV.state = 'idle'; LV.muted = false; LV.noMic = false;
     LV.seq++; LV.busy = false; LV.level = 0;
     clearInterval(LV.timer); LV.timer = null;
@@ -1118,16 +1187,80 @@
     updateLiveUI();
     if (!silent) toast(t('گفتگوی زنده تمام شد', 'Live chat ended'));
   }
+  window.__zzLiveBridge = {
+    state(s) { LV.state = s; updateLiveUI(); },
+    partial(t) { const el = $('#lv-partial'); if (el) { el.textContent = t || ''; el.classList.toggle('on', !!t); } },
+    user(t) { pushLiveLine('user', t); },
+    assistant(t) { pushLiveLine('assistant', t); },
+    notice(m) { liveNotice(m); },
+    error(m) { liveError(m); },
+    status(t) { const el = $('#lv-status-txt'); if (el) el.textContent = t; },
+    level(rms) {
+      const barEls = $$('#lv-bars i'); if (!barEls.length) return;
+      const base = Math.min(1, rms * 9);
+      barEls.forEach((el, i) => { const wave = 0.35 + 0.65 * Math.abs(Math.sin(performance.now() / 160 + i * 0.9)); el.style.height = Math.max(12, Math.min(100, base * wave * 100)) + '%'; });
+    },
+  };
   function bindLive() {
     const root = $('#live-root'); if (!root) return;
+    const eng = liveEngine();
     const mbtn = $('#lv-model-btn', root); if (mbtn) mbtn.onclick = e => { e.stopPropagation(); openLiveModelMenu(e.currentTarget); };
     const setup = $('#lv-setup', root); if (setup) setup.onclick = () => { go('settings'); renderSettings('live'); };
-    const call = $('#lv-call', root); if (call) call.onclick = () => { if (LV.active) stopLive(); else startLive(); };
+    const setup2 = $('#lv-offline-setup', root); if (setup2) setup2.onclick = () => { go('settings'); renderSettings('live'); };
+    const setup3 = $('#lv-offline-setup2', root); if (setup3) setup3.onclick = () => { go('settings'); renderSettings('live'); };
+    $$('[data-lv-engine]', root).forEach(b => b.onclick = () => {
+      const e = b.dataset.lvEngine === 'cloud' ? 'cloud' : 'offline';
+      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}, { engine: e });
+      save();
+      if (LV.active) stopLive(true);
+      renderLivePage();
+    });
+    $$('[data-lv-mode]', root).forEach(b => b.onclick = () => {
+      const m = b.dataset.lvMode === 'ptt' ? 'ptt' : 'auto';
+      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}, { mode: m });
+      save();
+      if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.setMode(m);
+      renderLivePage();
+    });
+    const ov = $('#lv-offline-voice', root); if (ov) ov.onchange = () => {
+      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}, { offlineVoice: ov.value });
+      save(); if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.setVoice(ov.value);
+      toast(t('صدای Live ذخیره شد', 'Live voice saved'));
+    };
+    const ol = $('#lv-offline-lang', root); if (ol) ol.onchange = () => {
+      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}, { lang: ol.value });
+      save(); if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.setLang(ol.value);
+      if (LV.active) { stopLive(true); renderLivePage(); }
+      toast(t('زبان Live ذخیره شد', 'Live language saved'));
+    };
+    const om = $('#lv-offline-model', root); if (om) om.onchange = () => {
+      S.live = Object.assign({ companion: 'zuzo', conv: [] }, S.live || {}, { offlineModel: om.value });
+      save(); if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.setModel(om.value);
+      if (LV.active) { stopLive(true); renderLivePage(); }
+      toast(t('مدل مغز Live ذخیره شد', 'Live brain model saved'));
+    };
+    const call = $('#lv-call', root);
+    if (call) {
+      if (eng === 'offline' && liveMode() === 'ptt') {
+        let held = false;
+        const down = async (e) => { if (e && e.preventDefault) e.preventDefault(); if (!LV.active) { const ok = await startLive(); if (!ok) return; } held = true; if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.pttDown(); };
+        const up = (e) => { if (e && e.preventDefault) e.preventDefault(); if (!held) return; held = false; if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.pttUp(); };
+        call.addEventListener('pointerdown', down);
+        call.addEventListener('pointerup', up);
+        call.addEventListener('pointercancel', up);
+        call.addEventListener('pointerleave', up);
+        call.onclick = (e) => { if (e) e.preventDefault(); };
+      } else {
+        call.onclick = () => { if (LV.active) stopLive(); else startLive(); };
+      }
+    }
     const endB = $('#lv-end', root); if (endB) endB.onclick = () => stopLive();
+    const intr = $('#lv-interrupt', root); if (intr) intr.onclick = () => { if (window.ZZ_OFFLINE_LIVE) window.ZZ_OFFLINE_LIVE.interrupt(); };
     const mute = $('#lv-mute', root);
     if (mute) mute.onclick = () => {
       if (!LV.active) return;
       LV.muted = !LV.muted;
+      if (eng === 'offline') { if (window.ZZ_OFFLINE_LIVE && window.ZZ_OFFLINE_LIVE.setMuted) window.ZZ_OFFLINE_LIVE.setMuted(LV.muted); updateLiveUI(); return; }
       if (LV.muted) { lvIgnore = true; stopListening(); LV.state = 'idle'; }
       else if (!LV.noMic && LV.state === 'idle' && (lvStream || (isLocalLp(liveProvider()) && browserSTT()))) { lvListen(); }
       updateLiveUI();
@@ -1136,6 +1269,12 @@
     if (form) form.onsubmit = async e => {
       e.preventDefault();
       const text = (inp.value || '').trim(); if (!text) return;
+      if (eng === 'offline') {
+        if (!LV.active) { const ok = await startLive({ mic: false }); if (!ok) return; }
+        inp.value = '';
+        if (window.ZZ_OFFLINE_LIVE) await window.ZZ_OFFLINE_LIVE.sendText(text);
+        return;
+      }
       if (LV.busy || LV.state === 'thinking' || LV.state === 'speaking') { toast(t('صبر کن تا پاسخ فعلی تمام شود', 'Wait for the current reply to finish')); return; }
       if (!(await startLive({ mic: false }))) return;   /* keeps existing mic session if already active */
       inp.value = '';

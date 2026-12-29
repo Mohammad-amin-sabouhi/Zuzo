@@ -78,6 +78,7 @@ async function chatOnce(provider, messages, opts = {}) {
   };
   if (opts.temperature != null) body.temperature = opts.temperature;
   if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+  if (opts.reasoningEffort) body.reasoning_effort = opts.reasoningEffort;
   const res = await postChat(provider, body, opts.signal);
   const text = await res.text();
   if (!res.ok) throw errorFrom(res.status, text);

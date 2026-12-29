@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: zuzo-local:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'none'; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: zuzo-local: zuzo-live:; style-src 'self' 'unsafe-inline'; script-src 'self' blob: zuzo-live: 'wasm-unsafe-eval'; font-src 'self' data:; connect-src 'self' zuzo-live: http://127.0.0.1:11434 http://localhost:11434; media-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <title>Zuzo</title>
 <link rel="icon" href="../assets/favicon.png">
 <style>
@@ -1085,5 +1085,6 @@ html[dir=ltr] .room-hd .rm-av>*:not(:first-child){margin:0 0 0 -9px}
 <script src="mouse.js"></script>
 <script src="upgrade.js"></script>
 <script src="next.js"></script>
+<script src="live/live-offline.js"></script>
 </body>
 </html>

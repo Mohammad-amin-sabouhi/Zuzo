@@ -305,7 +305,8 @@
       const voice = (S.live && S.live.voice) || (lp && lp.voice) || 'alloy';
       const comp = (S.live && S.live.companion) || 'zuzo';
       const voices = Array.from(new Set([voice, 'alloy', 'ash', 'coral', 'echo', 'fable', 'onyx', 'nova', 'sage', 'shimmer', 'juniper', 'maple', 'vale', 'sol', 'spruce', 'ember', 'breeze', 'arbor', 'cove']));
-      return card('پرووایدر Live', 'کلید و مدل مخصوص گفتگوی صوتی Live', window.liveSettingsCardHTML ? window.liveSettingsCardHTML() : '')
+      return card('Live آفلاین', 'مدل‌های TinyASR، Qwen3.5 و tiny-ava v2 را دانلود کن؛ بعد از نصب، Live کاملاً آفلاین کار می‌کند', `<div id="zz-live-offline-settings"><div class="zz-hint">در حال بارگذاری…</div></div>`)
+        + card('پرووایدر Live', 'کلید و مدل مخصوص گفتگوی صوتی Live', window.liveSettingsCardHTML ? window.liveSettingsCardHTML() : '')
         + card('مدل‌های پروایدر برای Live', 'یکی از پروایدرهای ثبت‌شده را برای گفتگوی صوتی Live انتخاب کن', `<div id="zz-live-prov-models"><div class="zz-hint">در حال بارگذاری…</div></div>`)
         + card('تنظیمات گفتگوی زنده', 'این تنظیمات در صفحه Live اعمال می‌شوند', `
           <div class="zz-row"><div class="inf"><div class="n">زبان پاسخ</div><div class="d">زبان تشخیص گفتار و پاسخ Live</div></div><select class="sel" id="zz-live-lang"><option value="auto" ${lang === 'auto' ? 'selected' : ''}>خودکار</option><option value="fa" ${lang === 'fa' ? 'selected' : ''}>فارسی</option><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option></select></div>
@@ -1139,14 +1140,14 @@
         } catch (e) {}
       };
       fill(); const rf = q('#zz-about-refresh'); if (rf) rf.onclick = fill;
-      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۶</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
-        <p>• تب‌های چندگانه گفتگو مثل مرورگر برای کار هم‌زمان روی چند چت و تسک</p>
-        <p>• انتخابگر یکپارچه مدل با مدل‌های لوکال (Ollama/LM Studio)، پرووایدرها و حالت‌های داخلی در همه بخش‌ها</p>
-        <p>• منوی پرامپت فشرده‌تر با انتخابگر ورک‌اسپیس و مدل کنار هم؛ حذف دکمه‌های اضافه از نوار بالا</p>
-        <p>• کارهای زمان‌بندی‌شده فعال با اجرای خودکار، تاریخچه اجرا و انتخاب مدل و ورک‌اسپیس</p>
-        <p>• صفحه تحلیل تصویر و صفحه با اسکرین‌شات یا آپلود عکس و انتخاب مدل بینایی</p>
-        <p>• تنظیم موشن و انیمیشن، لیست مدل‌های پرووایدر در Live و Mouse، صداهای جدید Live و بهبود اسکرول سایدبار</p>
-        <p>• رفع باگ انتخاب مدل لوکال و به‌روزرسانی نصب‌کننده و نسخه پرتابل ویندوز</p></div>نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
+      const rl = q('#zz-release'); if (rl) rl.onclick = () => openModal(`<div class="m-hd"><h3>یادداشت‌های نسخه ۱.۳.۷</h3><button class="sb-icon" id="rn-x" style="width:30px;height:30px">${IC.x}</button></div><div class="m-bd">
+        <p>• Live آفلاین کامل: میکروفون → TinyASR (فارسی/انگلیسی) → Qwen3.5-0.8B/2B با Ollama → tiny-ava v2 (پریسا، مانا، مایا) → اسپیکر</p>
+        <p>• دانلود خودکار مدل‌ها از تنظیمات Live با پیشرفت زنده، تیک نصب، لغو، حذف و دکمه «دانلود همه ضروری‌ها»</p>
+        <p>• حالت تشخیص خودکار با VAD و پایان نوبت، حالت نگه‌داشتن برای صحبت، قطع صحبت وسط پاسخ و حافظه چندنوبتی</p>
+        <p>• نمایش زنده متن در حال تشخیص، انتخاب صدا/زبان/مدل مغز و سوییچ بین Live آفلاین و ابری</p>
+        <p>• پشتیبانی از WebAssembly و ONNX Runtime آفلاین با پروتکل داخلی zuzo-live و CSP به‌روز</p>
+        <p>• رفع باگ انتخاب مدل لوکال، بررسی کامل بودن دانلود و تشخیص خطای ساخت مدل در Ollama</p>
+        <p>• نصب‌کننده و نسخه پرتابل ویندوز به‌روزرسانی شدند</p></div>`, m => { $('#rn-x', m).onclick = closeModal; });
     }
     try { if (window.__zzAfterSettings) window.__zzAfterSettings(focusSection, body); } catch (e) { console.error('settings hook', e); }
   }

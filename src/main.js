@@ -12,6 +12,7 @@ const { runAgent } = require('./main/agent');
 const { runShell } = require('./main/tools');
 const mouse = require('./main/mouse');
 const localModels = require('./main/localmodels');
+const liveModels = require('./main/liveModels');
 const serverClient = require('./main/serverClient');
 const mcpmod = require('./main/mcp');
 
@@ -68,6 +69,7 @@ try { app.setAppUserModelId('com.zuzo.agent'); } catch {}
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'zuzo-local', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, bypassCSP: false } },
+  { scheme: 'zuzo-live', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, bypassCSP: false } },
 ]);
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -151,6 +153,18 @@ function startCursorFeed(win) {
 function stopCursorFeed() { if (cursorTimer) { clearInterval(cursorTimer); cursorTimer = null; } }
 
 function registerProtocol() {
+  protocol.handle('zuzo-live', async (req) => {
+    try {
+      const u = new URL(req.url);
+      const rel = decodeURIComponent(u.pathname).replace(/^\/+/, '');
+      const full = liveModels.resolveInside(rel);
+      const data = await fsp.readFile(full);
+      const ext = path.extname(full).toLowerCase();
+      const mime = ext === '.wasm' ? 'application/wasm' : (ext === '.js' || ext === '.mjs') ? 'text/javascript' : ext === '.onnx' ? 'application/octet-stream' : ext === '.tsv' ? 'text/tab-separated-values' : mimeOf(ext);
+      return new Response(data, { headers: { 'content-type': mime, 'cache-control': 'no-cache', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' } });
+    } catch { return new Response('Not found', { status: 404 }); }
+  });
+
   protocol.handle('zuzo-local', async (req) => {
     try {
       const u = new URL(req.url);
@@ -612,6 +626,12 @@ function registerIpc() {
   });
   handle('localmodels:cancelPull', async () => { localModels.cancelPull(); return { ok: true }; });
 
+  handle('live:modelsStatus', async () => liveModels.status());
+  handle('live:modelsDownload', async (_e, id) => liveModels.downloadComponent(String(id || '')));
+  handle('live:modelsCancel', async () => liveModels.cancel());
+  handle('live:modelsDelete', async (_e, id) => liveModels.removeComponent(String(id || '')));
+  handle('live:llmPrepare', async () => liveModels.ensureOllama());
+
   /* ---------- hardware inspection + local model recommendations ---------- */
   handle('backgrounds:list', async () => {
     try { return store.listBackgrounds(); } catch { return []; }
@@ -657,7 +677,17 @@ app.whenReady().then(async () => {
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => allow.has(permission));
   } catch {}
 
-  localModels.setEmitter((ev) => { try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('localmodels:event', ev); } catch {} });
+  localModels.setEmitter((ev) => {
+    try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('localmodels:event', ev); } catch {}
+    try {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      const id = liveModels.currentId() || (ev.model === 'qwen3.5:2b' ? 'llm-2b' : 'llm-08b');
+      if (ev.type === 'pull') mainWindow.webContents.send('live:models:event', { type: 'component', id, phase: ev.done ? (ev.error ? 'error' : 'done') : 'download', percent: ev.percent, received: ev.completed, total: ev.total, status: ev.status, error: ev.error });
+      else if (ev.type === 'install') mainWindow.webContents.send('live:models:event', { type: 'component', id, phase: 'install', percent: ev.percent });
+    } catch {}
+  });
+  liveModels.init(store.dataDir);
+  liveModels.setEmitter((ev) => { try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('live:models:event', ev); } catch {} });
   mouse.init({
     dataDir: path.join(store.dataDir, 'mouse'),
     assetsDir: path.join(__dirname, '..', 'assets'),
@@ -676,6 +706,7 @@ app.on('before-quit', () => {
   quitCleanupDone = true;
   try { mouse.shutDown(); } catch {}
   try { localModels.shutdown(); } catch {}
+  try { liveModels.shutdown(); } catch {}
 });
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
