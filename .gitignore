@@ -15,3 +15,6 @@ grok-fixed.html
 .cloud-attachments/
 .freebuff/
 resources/deskdive/deskdive.exe
+android/build/
+android/zuzo-release.keystore
+android/keystore.properties

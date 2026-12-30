@@ -19,6 +19,16 @@ Zuzo is a desktop AI agent for Windows with a Persian RTL interface and an Engli
 - **Server connection**: Settings → Zuzo Server → paste a one-paste connection code in **Quick connect**, or click **Connect to local server** when the server runs on the same PC. Manual URL/token entry is still available. Chat requests, tools, approvals and local models then run on the server. Disconnect at any time to return to local providers.
 - **MCP servers**: Settings → MCP servers adds real Model Context Protocol servers (Streamable HTTP or stdio), tests their tools, and exposes enabled tools to the desktop agent as `mcp__<server>__<tool>`. Includes a Box by Simular preset (`https://mcp.box.simular.ai/mcp` with a personal key from `box.simular.ai/access`).
 
+### Zuzo Android (WebView shell)
+
+- Mobile-first Persian/English RTL app in `android/` with a native Android WebView shell and no Gradle dependency.
+- Muse-inspired mobile design: warm ink surfaces, aurora violet/pink palette, Vazirmatn typography, custom avatar/name, accent colors, light/dark/system themes and onboarding.
+- Streaming chat with markdown, image attachment + vision, side chats/history, share/copy/regenerate actions and an artifacts library.
+- Native Android Live voice (speech recognition + TTS) with a hands-free call screen, plus browser fallback; Studio image understanding and AI image generation.
+- Native bridges for HTTP/SSE streaming, speech, TTS, camera (`FileProvider`), gallery, share sheet, clipboard, haptics and edge-to-edge insets/keyboard.
+- OpenAI-compatible provider presets with capability detection, model picker badges, provider test/CRUD, persona/memory settings, Persian/English UI and local data clearing.
+- Desktop-only features removed on mobile (Mouse desktop control, terminal/agent workspace, MCP/server management, auto-updater, offline installer); LAN Ollama/LM Studio endpoints still work.
+
 ### Zuzo Server (Node.js 18+, zero dependencies)
 
 - English terminal menu and command-line interface.
@@ -47,6 +57,18 @@ build-zuzo.bat
 ```
 
 Outputs are copied to `dist/` (`Zuzo-Setup-<version>.exe` and `Zuzo-Portable-<version>.exe`).
+
+## Quick start — Android
+
+A signed APK is placed in `dist/Zuzo-Android-1.3.9.apk` beside the Windows installers. Install it on Android 8.0+ (allow unknown sources), then complete onboarding with a provider and API key.
+
+Build from source (JDK 17 + Android SDK 36 + Python 3; no Gradle):
+
+```bash
+bash android/build.sh
+```
+
+Output: `android/build/out/Zuzo-Android-1.3.9.apk`. See [`android/README.md`](android/README.md) for signing, architecture and feature notes.
 
 ## Quick start — Zuzo Server
 
@@ -169,6 +191,7 @@ All `/api/*` routes except `/api/health` require `Authorization: Bearer <token>`
 ## Project layout
 
 ```
+android/             Zuzo Android app (WebView shell, native bridges, mobile web UI)
 src/                 Electron desktop app (renderer, preload, main process)
 src/main/            Desktop main-process modules (providers, agent, tools, local models, server client)
 server/              Zuzo Server (CLI, HTTP API, dashboard, agent, providers, Telegram, local models)
@@ -187,6 +210,7 @@ wallpaper/, character/  Source images for preset backgrounds and avatars
 
 ## فارسی
 
+- **اندروید Zuzo**: نسخه موبایل با طراحی الهام‌گرفته از Muse، رابط فارسی/انگلیسی، چت استریمی، ارسال تصویر و ویژن، Live با تبدیل گفتار به متن و متن به گفتار نیتیو اندروید، استودیو (ساخت تصویر و آرتیفکت‌ها)، پراوایدرهای سازگار OpenAI با تشخیص قابلیت، آواتار/نام/شخصیت/حافظه، تم روشن/تاریک و حذف قابلیت‌های مخصوص دسکتاپ. APK امضاشده در `dist/Zuzo-Android-1.3.9.apk` و سورس در `android/` است؛ ساخت با `bash android/build.sh`.
 - **دسکتاپ Zuzo**: رابط فارسی راست‌به‌چپ با گزینه انگلیسی، چت، پروژه‌ها، بات‌ها، اتاق‌ها، کتابخانه، Live، Mouse، مدل‌های لوکال و اتصال به سرور.
 - **نسخه سرور Zuzo**: منوی ترمینال انگلیسی، داشبورد وب، API، پرووایدرها، ربات تلگرام با ویزارد مرحله‌به‌مرحله، مدل‌های لوکال روی سرور، حافظه، اسکیل‌ها، کارهای زمان‌بندی‌شده و تأیید دستورها.
 - **راه‌اندازی سرور**: `node server/index.js` یا `start-server.bat`؛ نصب یک‌دستوری از گیت‌هاب: `curl -fsSL https://raw.githubusercontent.com/Mohammad-amin-sabouhi/Zuzo/main/install-server.sh | bash` (ویندوز: `irm .../install-server.ps1 | iex`). نصب‌کننده خودکار `setup --auto` را اجرا می‌کند، روی `0.0.0.0` گوش می‌دهد، IP عمومی و پروکسی را تشخیص می‌دهد و کد اتصال می‌سازد.

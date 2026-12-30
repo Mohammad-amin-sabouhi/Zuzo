@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#09080D">
+  <title>Zuzo</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-theme="dark">
+  <div id="splash">
+    <div class="splash-glow"></div>
+    <div class="splash-mark"><img src="assets/zuzo-mark.png" alt="Zuzo"></div>
+    <div class="splash-name">Zuzo</div>
+    <div class="splash-sub">همراه هوشمند تو</div>
+  </div>
+
+  <div id="app">
+    <div class="ambient" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="orb orb-4"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header id="topbar"></header>
+
+    <main id="main">
+      <section id="view-chat" class="view active">
+        <div id="chat-scroll" class="chat-scroll">
+          <div id="chat-hero" class="chat-hero"></div>
+          <div id="chat-stream" class="chat-stream"></div>
+        </div>
+        <div id="composer-wrap">
+          <div id="attach-preview" class="attach-preview" hidden></div>
+          <div class="composer glass">
+            <div class="composer-top">
+              <button id="model-chip" class="model-chip" type="button"></button>
+              <button id="chat-clear-mini" class="mini-ghost" type="button"></button>
+            </div>
+            <div class="composer-row">
+              <button id="attach-btn" class="icon-btn" type="button"></button>
+              <textarea id="chat-input" rows="1" dir="auto"></textarea>
+              <button id="mic-btn" class="icon-btn" type="button"></button>
+              <button id="send-btn" class="send-btn" type="button"></button>
+            </div>
+          </div>
+          <div class="composer-hint" id="composer-hint"></div>
+        </div>
+      </section>
+
+      <section id="view-live" class="view"></section>
+      <section id="view-studio" class="view"></section>
+      <section id="view-settings" class="view"></section>
+    </main>
+
+    <nav id="bottom-nav"></nav>
+    <div id="sheet-backdrop"></div>
+    <div id="sheet-root"></div>
+    <div id="modal-root"></div>
+    <div id="toast-root"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
